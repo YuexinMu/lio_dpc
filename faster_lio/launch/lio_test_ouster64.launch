@@ -1,0 +1,14 @@
+<launch>
+<!-- Launch file for ouster OS2-64 LiDAR -->
+
+    <arg name="rviz" default="true" />
+
+    <rosparam command="load" file="$(find faster_lio)/config/lio_ouster64.yaml" />
+
+    <node pkg="faster_lio" type="lio_test" name="lio_test" output="screen" />
+	<group if="$(arg rviz)">
+	    <node launch-prefix="nice" pkg="rviz" type="rviz" name="rviz"
+	    args="-d $(find faster_lio)/config/rviz/loam_livox.rviz" />
+	</group>
+
+</launch>
