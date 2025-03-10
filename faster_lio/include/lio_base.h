@@ -18,7 +18,7 @@
 #include "common/pointcloud_preprocess.h"
 #include "common/common_lib.h"
 
-
+#include "ivox3d/ivox3d.h"
 
 namespace faster_lio{
 
@@ -34,7 +34,6 @@ struct LIOOutput {
   CloudPtr scan_body = nullptr;
   CloudPtr scan_world = nullptr;
 };
-
 
 struct LIOBaseConfig{
   // common params
@@ -72,16 +71,17 @@ struct LIOBaseConfig{
 class LioBase{
 public:
 EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-  LioBase();
-  ~LioBase();
+
+using IVoxType = IVox<3, IVoxNodeType::DEFAULT, PointType>;
+
+  LioBase() = default;
 
   /// init
   virtual bool Init(ros::NodeHandle &nh);
 
-  void LiarInertialOdometryThread();
-
   virtual void Run()  = 0;
 
+  void LiarInertialOdometryThread();
   // define the LIO callback function
   using LIOProcessFuncType = std::function<void(const LIOOutput &)>;
 
@@ -91,50 +91,57 @@ EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   }
 
 private:
-  void LoadParams(ros::NodeHandle &nh);
+  bool LoadParams(ros::NodeHandle &nh);
+
+protected:
+  LIOProcessFuncType lio_process_func_;
 
   void StandardPCLCallBack(const sensor_msgs::PointCloud2::ConstPtr &msg);
   void LivoxPCLCallBack(const livox_ros_driver::CustomMsg::ConstPtr &msg);
   void IMUCallBack(const sensor_msgs::Imu::ConstPtr &msg_in);
+  // sync lidar with imu
+  bool SyncPackages();
 
-  // base params
-  LIOBaseConfig lio_cfg_;
-  ros::Subscriber sub_pcl_;
-  ros::Subscriber sub_imu_;
+  std::shared_ptr<PointCloudPreprocess> preprocess_ = nullptr;
+  std::shared_ptr<ImuProcess> p_imu_ = nullptr;
 
+  // EKF inputs and output
+  MeasureGroup measures_;                           // sync IMU and lidar scan
+
+    /// nearest neighbor type select
+  IVoxType::Options ivox_options_;
+  std::shared_ptr<IVoxType> ivox_ = nullptr;
 
   std::mutex mtx_buffer_;
   std::deque<double> time_buffer_;
-  std::deque<CloudPtr> lidar_buffer_;
   std::deque<sensor_msgs::Imu::ConstPtr> imu_buffer_;
+  std::deque<PointCloudType::Ptr> lidar_buffer_;
 
-  // options
-  double last_timestamp_lidar_ = 0;
+
+  bool time_sync_en_ = false;
   double lidar_end_time_ = 0;
+  double lidar_mean_scantime_ = 0.0;
+  int scan_num_ = 0;
+
   double last_timestamp_imu_ = -1.0;
+  double last_timestamp_lidar_ = 0;
+  bool timediff_set_flg_ = false;
   double timediff_lidar_wrt_imu_ = 0.0;
+  int publish_count_ = 0;
   bool lidar_pushed_ = false;
 
-  // statistics and flags
-  bool timediff_set_flg_ = false;
-  int scan_num_ = 0;
-  double scan_mean_time_ = 0.0;
+  std::string imu_frame_id_;
+  std::string world_frame_id_;
 
-protected:
-  // sync lidar with imu
-  bool SyncPackages();
-  LIOProcessFuncType lio_process_func_;
+  float filter_size_surf_min_ = 0.0;
+  float filter_size_map_min_ = 0.0;
 
-  std::shared_ptr<PointCloudPreprocess> preprocess_ = nullptr;  // point cloud preprocess
-  std::shared_ptr<ImuProcess> p_imu_ = nullptr;                 // imu process
+  pcl::VoxelGrid<PointType> voxel_scan_;    // voxel filter for current scan
 
-  MeasureGroup measures_; // sync IMU and lidar scan
-  size_t frame_id_ = 0;
 
-  CloudPtr scan_undistort_{new PointCloudType()};   // scan after undistortion
-  CloudPtr scan_down_body_{new PointCloudType()};   // downsampled scan in body
-  CloudPtr scan_down_world_{new PointCloudType()};  // downsampled scan in world
-  pcl::VoxelGrid<PointType> voxel_scan_;            // voxel filter for current scan
+  bool extrinsic_est_en_ = true;
+  std::vector<double> extrinT_{3, 0.0}; // lidar-imu translation
+  std::vector<double> extrinR_{9, 0.0}; // lidar-imu rotation
 };
 
 

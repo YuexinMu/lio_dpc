@@ -6,18 +6,6 @@
 
 namespace faster_lio{
 
-LioBase::LioBase() {
-  preprocess_.reset(new PointCloudPreprocess());
-  p_imu_.reset(new ImuProcess());
-}
-
-LioBase::~LioBase() {
-  scan_down_body_ = nullptr;
-  scan_undistort_ = nullptr;
-  scan_down_world_ = nullptr;
-  LOG(INFO) << "[LIO] LioBase deconstruct";
-}
-
 void LioBase::LiarInertialOdometryThread() {
 
   ros::Rate rate(5000);
@@ -29,84 +17,72 @@ void LioBase::LiarInertialOdometryThread() {
 }
 
 bool LioBase::Init(ros::NodeHandle &nh) {
+  preprocess_ = std::make_shared<PointCloudPreprocess>();
+  p_imu_ = std::make_shared<ImuProcess>();
+
   LoadParams(nh);
-
-  if (lio_cfg_.lidar_type == 1) {
-    preprocess_->SetLidarType(LidarType::AVIA);
-    ROS_INFO_STREAM("Using AVIA Lidar");
-  } else if (lio_cfg_.lidar_type == 2) {
-    preprocess_->SetLidarType(LidarType::VELO32);
-    ROS_INFO_STREAM("Using Velodyne 32 Lidar");
-  } else if (lio_cfg_.lidar_type == 3) {
-    preprocess_->SetLidarType(LidarType::OUST64);
-    ROS_INFO_STREAM("Using OUST 64 Lidar");
-  } else {
-    ROS_ERROR_STREAM("Unknown lidar_type");
-    return false;
-  }
-
-  voxel_scan_.setLeafSize(lio_cfg_.filter_size_surf, lio_cfg_.filter_size_surf, lio_cfg_.filter_size_surf);
-
-  Vec3d lidar2IMU_T = VecFromArray<double>(lio_cfg_.extrinsic_T);
-  Mat3d lidar2IMU_R = MatFromArray<double>(lio_cfg_.extrinsic_R);
-
-  p_imu_->SetExtrinsic(lidar2IMU_T, lidar2IMU_R);
-  p_imu_->SetGyrCov(Vec3d(lio_cfg_.gyr_cov, lio_cfg_.gyr_cov, lio_cfg_.gyr_cov));
-  p_imu_->SetAccCov(Vec3d(lio_cfg_.acc_cov, lio_cfg_.acc_cov, lio_cfg_.acc_cov));
-  p_imu_->SetGyrBiasCov(Vec3d(lio_cfg_.b_gyr_cov, lio_cfg_.b_gyr_cov, lio_cfg_.b_gyr_cov));
-  p_imu_->SetAccBiasCov(Vec3d(lio_cfg_.b_acc_cov, lio_cfg_.b_acc_cov, lio_cfg_.b_acc_cov));
-
-  preprocess_->Blind() = lio_cfg_.blind;
-  preprocess_->TimeScale() = lio_cfg_.time_scale;
-  preprocess_->NumScans() = lio_cfg_.scan_line;
-  preprocess_->PointFilterNum() = lio_cfg_.point_filter_num;
-  preprocess_->FeatureEnabled() = lio_cfg_.feature_extract_enable;
-
-  if (preprocess_->GetLidarType() == LidarType::AVIA) {
-    sub_pcl_ = nh.subscribe<livox_ros_driver::CustomMsg>(
-        lio_cfg_.lid_topic, 200000, [this](const livox_ros_driver::CustomMsg::ConstPtr &msg) { LivoxPCLCallBack(msg); });
-  } else {
-    sub_pcl_ = nh.subscribe<sensor_msgs::PointCloud2>(
-        lio_cfg_.lid_topic, 200000, [this](const sensor_msgs::PointCloud2::ConstPtr &msg) { StandardPCLCallBack(msg); });
-  }
-  sub_imu_ = nh.subscribe<sensor_msgs::Imu>(
-      lio_cfg_.imu_topic, 200000,[this](const sensor_msgs::Imu::ConstPtr &msg) { IMUCallBack(msg); });
 
   return true;
 }
 
-void LioBase::LoadParams(ros::NodeHandle &nh) {
-  // common params
-  nh.param<std::string>("lio_base/lidar_topic", lio_cfg_.lid_topic, "/livox/lidar");
-  nh.param<std::string>("lio_base/imu_topic", lio_cfg_.imu_topic, "/livox/imu");
-  nh.param<bool>("lio_base/time_sync_en", lio_cfg_.time_sync_en, false);
+bool LioBase::LoadParams(ros::NodeHandle &nh) {
+  // get params from param server
+  int lidar_type;
+  double gyr_cov, acc_cov, b_gyr_cov, b_acc_cov;
+  std::vector<double> rtk_ext_t = {0.0, 0.0, 0.0}, rtk_ext_r = {0.0, 0.0, 0.0};
 
-  // lidar params
-  nh.param<int>("lio_base/lidar_type", lio_cfg_.lidar_type, 1);
-  nh.param<int>("lio_base/scan_line", lio_cfg_.scan_line, 32);
-  nh.param<double>("lio_base/blind", lio_cfg_.blind, 1);
-  nh.param<float>("lio_base/time_scale", lio_cfg_.time_scale, 1e-3);
-  nh.param<bool>("lio_base/feature_extract_enable", lio_cfg_.feature_extract_enable, false);
+  nh.param<bool>("common/time_sync_en", time_sync_en_, false);
+  nh.param<std::string>("publish/tf_imu_frame", imu_frame_id_, "body");
+  nh.param<std::string>("publish/tf_world_frame", world_frame_id_, "camera_init");
 
-  // imu params
-  nh.param<double>("lio_base/acc_cov", lio_cfg_.acc_cov, 0.1);
-  nh.param<double>("lio_base/gyr_cov", lio_cfg_.gyr_cov, 0.1);
-  nh.param<double>("lio_base/b_acc_cov", lio_cfg_.b_acc_cov, 0.0001);
-  nh.param<double>("lio_base/b_gyr_cov", lio_cfg_.b_gyr_cov, 0.0001);
+  nh.param<int>("max_iteration", options::NUM_MAX_ITERATIONS, 4);
 
-  // lidar-imu params
-  nh.param<std::vector<double>>("lio_base/extrinsic_T", lio_cfg_.extrinsic_T, std::vector<double>());
-  nh.param<std::vector<double>>("lio_base/extrinsic_R", lio_cfg_.extrinsic_R, std::vector<double>());
+  nh.param<float>("filter_size_surf", filter_size_surf_min_, 0.5);
+  nh.param<float>("filter_size_map", filter_size_map_min_, 0.0);
 
-  // preprocess params
-  nh.param<int>("lio_base/point_filter_num", lio_cfg_.point_filter_num, 1);
-  nh.param<float>("lio_base/filter_size_surf", lio_cfg_.filter_size_surf, 0.5);
+  nh.param<double>("mapping/gyr_cov", gyr_cov, 0.1);
+  nh.param<double>("mapping/acc_cov", acc_cov, 0.1);
+  nh.param<double>("mapping/b_gyr_cov", b_gyr_cov, 0.0001);
+  nh.param<double>("mapping/b_acc_cov", b_acc_cov, 0.0001);
+  nh.param<double>("preprocess/blind", preprocess_->Blind(), 0.01);
+  nh.param<float>("preprocess/time_scale", preprocess_->TimeScale(), 1e-3);
+  nh.param<int>("preprocess/lidar_type", lidar_type, 1);
+  nh.param<int>("preprocess/scan_line", preprocess_->NumScans(), 16);
+  nh.param<int>("point_filter_num", preprocess_->PointFilterNum(), 2);
+  nh.param<bool>("feature_extract_enable", preprocess_->FeatureEnabled(), false);
+  nh.param<bool>("mapping/extrinsic_est_en", extrinsic_est_en_, true);
 
-  // frame info
-  nh.param<std::string>("lio_base/body_frame", lio_cfg_.body_frame, "body");
-  nh.param<std::string>("lio_base/init_frame", lio_cfg_.init_frame, "camera_init");
+  nh.param<std::vector<double>>("mapping/extrinsic_T", extrinT_, std::vector<double>());
+  nh.param<std::vector<double>>("mapping/extrinsic_R", extrinR_, std::vector<double>());
+
+  LOG(INFO) << "lidar_type " << lidar_type;
+  if (lidar_type == 1) {
+    preprocess_->SetLidarType(LidarType::AVIA);
+    LOG(INFO) << "Using AVIA Lidar";
+  } else if (lidar_type == 2) {
+    preprocess_->SetLidarType(LidarType::VELO32);
+    LOG(INFO) << "Using Velodyne 32 Lidar";
+  } else if (lidar_type == 3) {
+    preprocess_->SetLidarType(LidarType::OUST64);
+    LOG(INFO) << "Using OUST 64 Lidar";
+  } else {
+    LOG(WARNING) << "unknown lidar_type";
+    return false;
+  }
+
+  Vec3d lidar_T_wrt_IMU = VecFromArray<double>(extrinT_);
+  Mat3d lidar_R_wrt_IMU = MatFromArray<double>(extrinR_);
+
+  p_imu_->SetExtrinsic(lidar_T_wrt_IMU, lidar_R_wrt_IMU);
+  p_imu_->SetGyrCov(Vec3d(gyr_cov, gyr_cov, gyr_cov));
+  p_imu_->SetAccCov(Vec3d(acc_cov, acc_cov, acc_cov));
+  p_imu_->SetGyrBiasCov(Vec3d(b_gyr_cov, b_gyr_cov, b_gyr_cov));
+  p_imu_->SetAccBiasCov(Vec3d(b_acc_cov, b_acc_cov, b_acc_cov));
+
+  return true;
 }
 
+// callbacks of lidar and imu
 void LioBase::StandardPCLCallBack(const sensor_msgs::PointCloud2::ConstPtr &msg) {
   mtx_buffer_.lock();
   if (msg->header.stamp.toSec() < last_timestamp_lidar_) {
@@ -124,19 +100,21 @@ void LioBase::StandardPCLCallBack(const sensor_msgs::PointCloud2::ConstPtr &msg)
 
 void LioBase::LivoxPCLCallBack(const livox_ros_driver::CustomMsg::ConstPtr &msg) {
   mtx_buffer_.lock();
+
   if (msg->header.stamp.toSec() < last_timestamp_lidar_) {
     LOG(WARNING) << "lidar loop back, clear buffer";
     lidar_buffer_.clear();
   }
 
   last_timestamp_lidar_ = msg->header.stamp.toSec();
-  if (!lio_cfg_.time_sync_en && abs(last_timestamp_imu_ - last_timestamp_lidar_) > 10.0 && !imu_buffer_.empty() &&
+
+  if (!time_sync_en_ && abs(last_timestamp_imu_ - last_timestamp_lidar_) > 10.0 && !imu_buffer_.empty() &&
       !lidar_buffer_.empty()) {
     LOG(INFO) << "IMU and LiDAR not Synced, IMU time: " << last_timestamp_imu_
               << ", lidar header time: " << last_timestamp_lidar_;
   }
 
-  if (lio_cfg_.time_sync_en && !timediff_set_flg_ && abs(last_timestamp_lidar_ - last_timestamp_imu_) > 1 &&
+  if (time_sync_en_ && !timediff_set_flg_ && abs(last_timestamp_lidar_ - last_timestamp_imu_) > 1 &&
       !imu_buffer_.empty()) {
     timediff_set_flg_ = true;
     timediff_lidar_wrt_imu_ = last_timestamp_lidar_ + 0.1 - last_timestamp_imu_;
@@ -147,13 +125,16 @@ void LioBase::LivoxPCLCallBack(const livox_ros_driver::CustomMsg::ConstPtr &msg)
   preprocess_->Process(msg, ptr);
   lidar_buffer_.emplace_back(ptr);
   time_buffer_.emplace_back(last_timestamp_lidar_);
+
+
   mtx_buffer_.unlock();
 }
 
 void LioBase::IMUCallBack(const sensor_msgs::Imu::ConstPtr &msg_in) {
+  publish_count_++;
   sensor_msgs::Imu::Ptr msg(new sensor_msgs::Imu(*msg_in));
 
-  if (abs(timediff_lidar_wrt_imu_) > 0.1 && lio_cfg_.time_sync_en) {
+  if (abs(timediff_lidar_wrt_imu_) > 0.1 && time_sync_en_) {
     msg->header.stamp = ros::Time().fromSec(timediff_lidar_wrt_imu_ + msg_in->header.stamp.toSec());
   }
 
@@ -170,6 +151,8 @@ void LioBase::IMUCallBack(const sensor_msgs::Imu::ConstPtr &msg_in) {
   mtx_buffer_.unlock();
 }
 
+
+// sync lidar with imu
 bool LioBase::SyncPackages() {
   if (lidar_buffer_.empty() || imu_buffer_.empty()) {
     return false;
@@ -182,15 +165,14 @@ bool LioBase::SyncPackages() {
 
     if (measures_.lidar_->points.size() <= 1) {
       LOG(WARNING) << "Too few input point cloud!";
-      lidar_end_time_ = measures_.lidar_beg_time_ + scan_mean_time_;
-    } else if (measures_.lidar_->points.back().curvature / double(1000) < 0.5 * scan_mean_time_) {
-      lidar_end_time_ = measures_.lidar_beg_time_ + scan_mean_time_;
+      lidar_end_time_ = measures_.lidar_beg_time_ + lidar_mean_scantime_;
+    } else if (measures_.lidar_->points.back().curvature / double(1000) < 0.5 * lidar_mean_scantime_) {
+      lidar_end_time_ = measures_.lidar_beg_time_ + lidar_mean_scantime_;
     } else {
       scan_num_++;
       lidar_end_time_ = measures_.lidar_beg_time_ + measures_.lidar_->points.back().curvature / double(1000);
-      scan_mean_time_ +=
-          (measures_.lidar_->points.back().curvature / double(1000) -
-           scan_mean_time_) / scan_num_;
+      lidar_mean_scantime_ +=
+          (measures_.lidar_->points.back().curvature / double(1000) - lidar_mean_scantime_) / scan_num_;
     }
 
     measures_.lidar_end_time_ = lidar_end_time_;
@@ -216,7 +198,6 @@ bool LioBase::SyncPackages() {
   lidar_pushed_ = false;
   return true;
 }
-
 
 }  // namespace faster_lio
 
