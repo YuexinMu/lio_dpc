@@ -176,31 +176,31 @@ void lio_test::Run(){
 
 //  *pcl_wait_save_ += *scan_undistort_;
 //  *pcl_wait_save_ += *scan_down_world_;
-  static int scan_wait_num = 0;
-  if(scan_wait_num == 0){
-    pcd_cur_pose_ = current_pose;
-  }
-  scan_wait_num++;
-  if (pcl_wait_save_->size() > 0 && scan_wait_num >= 10) {
-    std::stringstream ss;
-    ss << std::string(ROOT_DIR) << "PCD/nclt_loop/" << dataset_ << "/"
-       << std::setfill('0') << std::setw(6) << pcd_index_ << ".pcd";
-
-    pcd_index_++;
-    pcl::PCDWriter pcd_writer;
-    LOG(INFO) << "current scan saved to: " << ss.str();
-    pcd_writer.writeBinary(ss.str(), *pcl_wait_save_);
-    pcl_wait_save_->clear();
-    pcl_wait_save_->clear();
-    scan_wait_num = 0;
-
-    geometry_msgs::PoseStamped pose;
-    pose.header.stamp = ros::Time().fromSec(lidar_end_time_);
-    SopSE3ToPose(pcd_cur_pose_, pose.pose);
-    loop_path_.poses.push_back(pose);
-  } else{
-    AccumulatePointCloud(pcl_wait_save_, scan_undistort_, pcd_cur_pose_, current_pose);
-  }
+//  static int scan_wait_num = 0;
+//  if(scan_wait_num == 0){
+//    pcd_cur_pose_ = current_pose;
+//  }
+//  scan_wait_num++;
+//  if (pcl_wait_save_->size() > 0 && scan_wait_num >= 10) {
+//    std::stringstream ss;
+//    ss << std::string(ROOT_DIR) << "PCD/nclt_loop/" << dataset_ << "/"
+//       << std::setfill('0') << std::setw(6) << pcd_index_ << ".pcd";
+//
+//    pcd_index_++;
+//    pcl::PCDWriter pcd_writer;
+//    LOG(INFO) << "current scan saved to: " << ss.str();
+//    pcd_writer.writeBinary(ss.str(), *pcl_wait_save_);
+//    pcl_wait_save_->clear();
+//    pcl_wait_save_->clear();
+//    scan_wait_num = 0;
+//
+//    geometry_msgs::PoseStamped pose;
+//    pose.header.stamp = ros::Time().fromSec(lidar_end_time_);
+//    SopSE3ToPose(pcd_cur_pose_, pose.pose);
+//    loop_path_.poses.push_back(pose);
+//  } else{
+//    AccumulatePointCloud(pcl_wait_save_, scan_undistort_, pcd_cur_pose_, current_pose);
+//  }
 
   // publish path and point cloud
 //  PublishOptPath();

@@ -56,6 +56,12 @@ bool LioBase::Init(ros::NodeHandle &nh) {
   p_imu_->SetGyrBiasCov(Vec3d(lio_cfg_.b_gyr_cov, lio_cfg_.b_gyr_cov, lio_cfg_.b_gyr_cov));
   p_imu_->SetAccBiasCov(Vec3d(lio_cfg_.b_acc_cov, lio_cfg_.b_acc_cov, lio_cfg_.b_acc_cov));
 
+  preprocess_->Blind() = lio_cfg_.blind;
+  preprocess_->TimeScale() = lio_cfg_.time_scale;
+  preprocess_->NumScans() = lio_cfg_.scan_line;
+  preprocess_->PointFilterNum() = lio_cfg_.point_filter_num;
+  preprocess_->FeatureEnabled() = lio_cfg_.feature_extract_enable;
+
   if (preprocess_->GetLidarType() == LidarType::AVIA) {
     sub_pcl_ = nh.subscribe<livox_ros_driver::CustomMsg>(
         lio_cfg_.lid_topic, 200000, [this](const livox_ros_driver::CustomMsg::ConstPtr &msg) { LivoxPCLCallBack(msg); });
@@ -79,7 +85,8 @@ void LioBase::LoadParams(ros::NodeHandle &nh) {
   nh.param<int>("lio_base/lidar_type", lio_cfg_.lidar_type, 1);
   nh.param<int>("lio_base/scan_line", lio_cfg_.scan_line, 32);
   nh.param<double>("lio_base/blind", lio_cfg_.blind, 1);
-  nh.param<double>("lio_base/time_scale", lio_cfg_.time_scale, 1e-3);
+  nh.param<float>("lio_base/time_scale", lio_cfg_.time_scale, 1e-3);
+  nh.param<bool>("lio_base/feature_extract_enable", lio_cfg_.feature_extract_enable, false);
 
   // imu params
   nh.param<double>("lio_base/acc_cov", lio_cfg_.acc_cov, 0.1);

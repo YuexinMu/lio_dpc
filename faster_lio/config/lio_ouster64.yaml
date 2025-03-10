@@ -23,8 +23,9 @@ lio_base:
                 0, 0, 1]
 
   # preprocess params
-  point_filter_num: 6
+  point_filter_num: 3
   filter_size_surf: 0.5
+  feature_extract_enable: false
 
   # frame info params
   body_frame: "body"

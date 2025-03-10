@@ -1,5 +1,5 @@
 add_library(${PROJECT_NAME}
-#        lio.cc
+        lio.cc
         faster_lio.cpp
         lio_base.cpp
         common/pointcloud_preprocess.cpp

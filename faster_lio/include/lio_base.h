@@ -46,7 +46,8 @@ struct LIOBaseConfig{
   int lidar_type;
   int scan_line;
   double blind;
-  double time_scale;
+  float time_scale;
+  bool feature_extract_enable;
 
   // imu params
   double acc_cov;
