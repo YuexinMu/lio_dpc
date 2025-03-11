@@ -35,18 +35,17 @@ struct LIOOutput {
   CloudPtr scan_world = nullptr;
 };
 
-struct LIOBaseConfig{
+struct LIOConfig {
   // common params
   std::string lid_topic;
   std::string imu_topic;
-  bool time_sync_en;
+  bool time_sync_en = false;
 
   // lidar params
   int lidar_type;
   int scan_line;
   double blind;
   float time_scale;
-  bool feature_extract_enable;
 
   // imu params
   double acc_cov;
@@ -61,6 +60,7 @@ struct LIOBaseConfig{
   // preprocess params
   int point_filter_num;
   float filter_size_surf;
+  bool feature_extract_enable;
 
   // frame info params
   std::string body_frame;
@@ -94,6 +94,7 @@ private:
   bool LoadParams(ros::NodeHandle &nh);
 
 protected:
+  LIOConfig lio_config_;
   LIOProcessFuncType lio_process_func_;
 
   void StandardPCLCallBack(const sensor_msgs::PointCloud2::ConstPtr &msg);
@@ -118,7 +119,6 @@ protected:
   std::deque<PointCloudType::Ptr> lidar_buffer_;
 
 
-  bool time_sync_en_ = false;
   double lidar_end_time_ = 0;
   double lidar_mean_scantime_ = 0.0;
   int scan_num_ = 0;
@@ -130,7 +130,6 @@ protected:
   int publish_count_ = 0;
   bool lidar_pushed_ = false;
 
-  std::string imu_frame_id_;
   std::string world_frame_id_;
 
   float filter_size_surf_min_ = 0.0;

@@ -27,42 +27,45 @@ bool LioBase::Init(ros::NodeHandle &nh) {
 
 bool LioBase::LoadParams(ros::NodeHandle &nh) {
   // get params from param server
-  int lidar_type;
-  double gyr_cov, acc_cov, b_gyr_cov, b_acc_cov;
-  std::vector<double> rtk_ext_t = {0.0, 0.0, 0.0}, rtk_ext_r = {0.0, 0.0, 0.0};
 
-  nh.param<bool>("common/time_sync_en", time_sync_en_, false);
-  nh.param<std::string>("publish/tf_imu_frame", imu_frame_id_, "body");
-  nh.param<std::string>("publish/tf_world_frame", world_frame_id_, "camera_init");
+  nh.param<bool>("common/time_sync_en", lio_config_.time_sync_en, false);
+  nh.param<std::string>("publish/tf_imu_frame", lio_config_.body_frame, "body");
+  nh.param<std::string>("publish/tf_world_frame", lio_config_.init_frame, "camera_init");
 
-  nh.param<int>("max_iteration", options::NUM_MAX_ITERATIONS, 4);
 
-  nh.param<float>("filter_size_surf", filter_size_surf_min_, 0.5);
-  nh.param<float>("filter_size_map", filter_size_map_min_, 0.0);
+  nh.param<double>("mapping/gyr_cov", lio_config_.gyr_cov, 0.1);
+  nh.param<double>("mapping/acc_cov", lio_config_.acc_cov, 0.1);
+  nh.param<double>("mapping/b_gyr_cov", lio_config_.b_gyr_cov, 0.0001);
+  nh.param<double>("mapping/b_acc_cov", lio_config_.b_acc_cov, 0.0001);
 
-  nh.param<double>("mapping/gyr_cov", gyr_cov, 0.1);
-  nh.param<double>("mapping/acc_cov", acc_cov, 0.1);
-  nh.param<double>("mapping/b_gyr_cov", b_gyr_cov, 0.0001);
-  nh.param<double>("mapping/b_acc_cov", b_acc_cov, 0.0001);
-  nh.param<double>("preprocess/blind", preprocess_->Blind(), 0.01);
-  nh.param<float>("preprocess/time_scale", preprocess_->TimeScale(), 1e-3);
-  nh.param<int>("preprocess/lidar_type", lidar_type, 1);
-  nh.param<int>("preprocess/scan_line", preprocess_->NumScans(), 16);
-  nh.param<int>("point_filter_num", preprocess_->PointFilterNum(), 2);
-  nh.param<bool>("feature_extract_enable", preprocess_->FeatureEnabled(), false);
-  nh.param<bool>("mapping/extrinsic_est_en", extrinsic_est_en_, true);
+  nh.param<int>("preprocess/lidar_type", lio_config_.lidar_type, 1);
+  nh.param<double>("preprocess/blind", lio_config_.blind, 0.01);
+  nh.param<float>("preprocess/time_scale", lio_config_.time_scale, 1e-3);
+  nh.param<int>("preprocess/scan_line", lio_config_.scan_line, 16);
+
+  nh.param<int>("point_filter_num", lio_config_.point_filter_num, 2);
+  nh.param<float>("filter_size_surf", lio_config_.filter_size_surf, 0.5);
+  nh.param<bool>("feature_extract_enable", lio_config_.feature_extract_enable, false);
+
 
   nh.param<std::vector<double>>("mapping/extrinsic_T", extrinT_, std::vector<double>());
   nh.param<std::vector<double>>("mapping/extrinsic_R", extrinR_, std::vector<double>());
 
-  LOG(INFO) << "lidar_type " << lidar_type;
-  if (lidar_type == 1) {
+
+  preprocess_->Blind() = lio_config_.blind;
+  preprocess_->TimeScale() = lio_config_.time_scale;
+  preprocess_->NumScans() = lio_config_.scan_line;
+  preprocess_->PointFilterNum() = lio_config_.point_filter_num;
+  preprocess_->FeatureEnabled() = lio_config_.feature_extract_enable;
+
+  LOG(INFO) << "lidar_type " << lio_config_.lidar_type;
+  if (lio_config_.lidar_type == 1) {
     preprocess_->SetLidarType(LidarType::AVIA);
     LOG(INFO) << "Using AVIA Lidar";
-  } else if (lidar_type == 2) {
+  } else if (lio_config_.lidar_type == 2) {
     preprocess_->SetLidarType(LidarType::VELO32);
     LOG(INFO) << "Using Velodyne 32 Lidar";
-  } else if (lidar_type == 3) {
+  } else if (lio_config_.lidar_type == 3) {
     preprocess_->SetLidarType(LidarType::OUST64);
     LOG(INFO) << "Using OUST 64 Lidar";
   } else {
@@ -74,10 +77,10 @@ bool LioBase::LoadParams(ros::NodeHandle &nh) {
   Mat3d lidar_R_wrt_IMU = MatFromArray<double>(extrinR_);
 
   p_imu_->SetExtrinsic(lidar_T_wrt_IMU, lidar_R_wrt_IMU);
-  p_imu_->SetGyrCov(Vec3d(gyr_cov, gyr_cov, gyr_cov));
-  p_imu_->SetAccCov(Vec3d(acc_cov, acc_cov, acc_cov));
-  p_imu_->SetGyrBiasCov(Vec3d(b_gyr_cov, b_gyr_cov, b_gyr_cov));
-  p_imu_->SetAccBiasCov(Vec3d(b_acc_cov, b_acc_cov, b_acc_cov));
+  p_imu_->SetGyrCov(Vec3d(lio_config_.gyr_cov, lio_config_.gyr_cov, lio_config_.gyr_cov));
+  p_imu_->SetAccCov(Vec3d(lio_config_.acc_cov, lio_config_.acc_cov, lio_config_.acc_cov));
+  p_imu_->SetGyrBiasCov(Vec3d(lio_config_.b_gyr_cov, lio_config_.b_gyr_cov, lio_config_.b_gyr_cov));
+  p_imu_->SetAccBiasCov(Vec3d(lio_config_.b_acc_cov, lio_config_.b_acc_cov, lio_config_.b_acc_cov));
 
   return true;
 }
@@ -108,13 +111,13 @@ void LioBase::LivoxPCLCallBack(const livox_ros_driver::CustomMsg::ConstPtr &msg)
 
   last_timestamp_lidar_ = msg->header.stamp.toSec();
 
-  if (!time_sync_en_ && abs(last_timestamp_imu_ - last_timestamp_lidar_) > 10.0 && !imu_buffer_.empty() &&
+  if (!lio_config_.time_sync_en && abs(last_timestamp_imu_ - last_timestamp_lidar_) > 10.0 && !imu_buffer_.empty() &&
       !lidar_buffer_.empty()) {
     LOG(INFO) << "IMU and LiDAR not Synced, IMU time: " << last_timestamp_imu_
               << ", lidar header time: " << last_timestamp_lidar_;
   }
 
-  if (time_sync_en_ && !timediff_set_flg_ && abs(last_timestamp_lidar_ - last_timestamp_imu_) > 1 &&
+  if (lio_config_.time_sync_en && !timediff_set_flg_ && abs(last_timestamp_lidar_ - last_timestamp_imu_) > 1 &&
       !imu_buffer_.empty()) {
     timediff_set_flg_ = true;
     timediff_lidar_wrt_imu_ = last_timestamp_lidar_ + 0.1 - last_timestamp_imu_;
@@ -134,7 +137,7 @@ void LioBase::IMUCallBack(const sensor_msgs::Imu::ConstPtr &msg_in) {
   publish_count_++;
   sensor_msgs::Imu::Ptr msg(new sensor_msgs::Imu(*msg_in));
 
-  if (abs(timediff_lidar_wrt_imu_) > 0.1 && time_sync_en_) {
+  if (abs(timediff_lidar_wrt_imu_) > 0.1 && lio_config_.time_sync_en) {
     msg->header.stamp = ros::Time().fromSec(timediff_lidar_wrt_imu_ + msg_in->header.stamp.toSec());
   }
 

@@ -52,6 +52,11 @@ bool FasterLio3::InitParamsFromROS(ros::NodeHandle &nh){
   nh.param<int>("nearest_neighbor_type", nn_type, 1);
   nh.param<int>("ivox_nearby_type", ivox_nearby_type, 18);
   nh.param<float>("esti_plane_threshold", options::ESTI_PLANE_THRESHOLD, 0.1);
+  nh.param<int>("max_iteration", options::NUM_MAX_ITERATIONS, 4);
+
+  nh.param<bool>("mapping/extrinsic_est_en", extrinsic_est_en_, true);
+
+  nh.param<float>("filter_size_map", filter_size_map_min_, 0.0);
 
   if (ivox_nearby_type == 0) {
     ivox_options_.nearby_type_ = IVoxType::NearbyType::CENTER;
@@ -65,7 +70,9 @@ bool FasterLio3::InitParamsFromROS(ros::NodeHandle &nh){
     LOG(WARNING) << "unknown ivox_nearby_type, use NEARBY18";
     ivox_options_.nearby_type_ = IVoxType::NearbyType::NEARBY18;
   }
-  voxel_scan_.setLeafSize(filter_size_surf_min_, filter_size_surf_min_, filter_size_surf_min_);
+  voxel_scan_.setLeafSize(lio_config_.filter_size_surf,
+                          lio_config_.filter_size_surf,
+                          lio_config_.filter_size_surf);
 
   return true;
 }
@@ -85,10 +92,10 @@ void FasterLio3::SubAndPubToROS(ros::NodeHandle &nh){
 
   // ROS publisher init
   path_.header.stamp = ros::Time::now();
-  path_.header.frame_id = world_frame_id_;
+  path_.header.frame_id = lio_config_.init_frame;
 
-  odometry_.header.frame_id = world_frame_id_;
-  odometry_.child_frame_id = imu_frame_id_;
+  odometry_.header.frame_id = lio_config_.init_frame;
+  odometry_.child_frame_id = lio_config_.body_frame;
 
   pub_laser_cloud_world_ = nh.advertise<sensor_msgs::PointCloud2>("/cloud_registered", 100000);
   pub_laser_cloud_body_ = nh.advertise<sensor_msgs::PointCloud2>("/cloud_registered_body", 100000);
@@ -276,7 +283,7 @@ void FasterLio3::ObsModel(state_ikfom &s, esekfom::dyn_share_datastruct<double> 
 void FasterLio3::PublishPath() {
   SetPoseStamp(msg_body_pose_);
   msg_body_pose_.header.stamp = ros::Time().fromSec(lidar_end_time_);
-  msg_body_pose_.header.frame_id = world_frame_id_;
+  msg_body_pose_.header.frame_id = lio_config_.init_frame;
 
   /*** if path is too large, the rvis will crash ***/
   path_.poses.push_back(msg_body_pose_);
@@ -311,7 +318,7 @@ void FasterLio3::PublishOdom() {
   q.setZ(odometry_.pose.pose.orientation.z);
   transform.setRotation(q);
   br.sendTransform(tf::StampedTransform(transform, odometry_.header.stamp,
-                                        world_frame_id_, imu_frame_id_));
+                                        lio_config_.init_frame, lio_config_.body_frame));
 }
 
 void FasterLio3::PublishPointCloudWorld() {
@@ -330,7 +337,7 @@ void FasterLio3::PublishPointCloudWorld() {
   sensor_msgs::PointCloud2 laserCloudmsg;
   pcl::toROSMsg(*laserCloudWorld, laserCloudmsg);
   laserCloudmsg.header.stamp = ros::Time().fromSec(lidar_end_time_);
-  laserCloudmsg.header.frame_id = world_frame_id_;
+  laserCloudmsg.header.frame_id = lio_config_.init_frame;
   pub_laser_cloud_world_.publish(laserCloudmsg);
   publish_count_ -= options::PUBFRAME_PERIOD;
 
@@ -349,7 +356,7 @@ void FasterLio3::PublishPointCloudBody() {
   sensor_msgs::PointCloud2 laserCloudmsg;
   pcl::toROSMsg(*laser_cloud_imu_body, laserCloudmsg);
   laserCloudmsg.header.stamp = ros::Time().fromSec(lidar_end_time_);
-  laserCloudmsg.header.frame_id = imu_frame_id_;
+  laserCloudmsg.header.frame_id = lio_config_.body_frame;
   pub_laser_cloud_body_.publish(laserCloudmsg);
   publish_count_ -= options::PUBFRAME_PERIOD;
 }
