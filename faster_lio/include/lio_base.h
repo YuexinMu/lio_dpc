@@ -71,9 +71,6 @@ struct LIOConfig {
 class LioBase{
 public:
 EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-
-using IVoxType = IVox<3, IVoxNodeType::DEFAULT, PointType>;
-
   LioBase() = default;
 
   /// init

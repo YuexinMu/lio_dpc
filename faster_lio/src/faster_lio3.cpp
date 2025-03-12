@@ -118,8 +118,13 @@ void FasterLio3::Run(){
     }
     flg_first_scan_ = false;
 
-    frame_id_++;
+    LIOOutput lio_output(frame_id_, lidar_end_time_, State2SE3(state_point_),
+                         scan_down_body_, scan_down_body_);
+    if(lio_process_func_){
+      lio_process_func_(lio_output);
+    }
 
+    frame_id_++;
     return;
   }
 
@@ -137,17 +142,20 @@ void FasterLio3::Run(){
   // save the state
   state_point_ = kf_.get_x();
 
-
   // update local map
   MapIncremental();
 
-
+  LIOOutput lio_output(frame_id_, lidar_end_time_, State2SE3(state_point_),
+                       scan_down_body_, scan_down_body_);
+  if(lio_process_func_){
+    lio_process_func_(lio_output);
+  }
+  frame_id_++;
 
   PublishPath();
   PublishOdom();
   PublishPointCloudWorld();
   PublishPointCloudBody();
-
 }
 
 
@@ -306,12 +314,8 @@ void FasterLio3::PublishPointCloudWorld() {
 }
 
 void FasterLio3::PublishPointCloudBody() {
-  unsigned long size = scan_undistort_->points.size();
-  PointCloudType::Ptr laser_cloud_imu_body(new PointCloudType(size, 1));
-
-  for (int i = 0; i < size; i++) {
-    PointBodyLidarToIMU(&scan_undistort_->points[i], &laser_cloud_imu_body->points[i]);
-  }
+  CloudPtr laser_cloud_imu_body;
+  laser_cloud_imu_body = PointCloudLidarToIMU(scan_undistort_);
 
   sensor_msgs::PointCloud2 laserCloudmsg;
   pcl::toROSMsg(*laser_cloud_imu_body, laserCloudmsg);
@@ -359,14 +363,22 @@ void FasterLio3::PointBodyToWorld(const Vec3f &pi, PointType *const po) {
   po->intensity = std::abs(po->z);
 }
 
-void FasterLio3::PointBodyLidarToIMU(PointType const *const pi, PointType *const po) {
-  Vec3d p_body_lidar(pi->x, pi->y, pi->z);
-  Vec3d p_body_imu(state_point_.offset_R_L_I * p_body_lidar + state_point_.offset_T_L_I);
+CloudPtr FasterLio3::PointCloudLidarToIMU(CloudPtr &pi) {
+  CloudPtr po{new PointCloudType()};
+  size_t size = pi->points.size();
+  po->points.resize(size);
 
-  po->x = p_body_imu(0);
-  po->y = p_body_imu(1);
-  po->z = p_body_imu(2);
-  po->intensity = pi->intensity;
+  for(int i = 0; i < size; i++) {
+    Vec3d p_body_lidar(pi->points[i].x, pi->points[i].y, pi->points[i].z);
+    Vec3d p_body_imu(state_point_.offset_R_L_I * p_body_lidar + state_point_.offset_T_L_I);
+
+    po->points[i].x = p_body_imu[0];
+    po->points[i].y = p_body_imu[0];
+    po->points[i].z = p_body_imu[0];
+    po->points[i].intensity = pi->points[i].intensity;
+  }
+
+  return po;
 }
 
 void FasterLio3::MapIncremental(){

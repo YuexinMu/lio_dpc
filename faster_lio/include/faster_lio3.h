@@ -57,7 +57,7 @@ private:
   // debug save / show
   void PointBodyToWorld(PointType const *pi, PointType *const po);
   void PointBodyToWorld(const Vec3f &pi, PointType *const po);
-  void PointBodyLidarToIMU(PointType const *const pi, PointType *const po);
+  CloudPtr PointCloudLidarToIMU(CloudPtr &pi);
 
   // publish data
   void PublishPath();
