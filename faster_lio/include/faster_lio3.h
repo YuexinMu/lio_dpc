@@ -32,8 +32,7 @@ public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   using IVoxType = IVox<3, IVoxNodeType::DEFAULT, PointType>;
 
-//  FasterLio3() = default;
-  FasterLio3();
+  FasterLio3() = default;
   ~FasterLio3();
 
   bool Init(ros::NodeHandle &nh);

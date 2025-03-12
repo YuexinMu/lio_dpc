@@ -9,10 +9,6 @@
 
 namespace faster_lio{
 
-FasterLio3::FasterLio3(){
-
-}
-
 
 FasterLio3::~FasterLio3(){
   scan_down_body_ = nullptr;
