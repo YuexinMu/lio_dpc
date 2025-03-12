@@ -15,20 +15,9 @@ add_subdirectory(thirdparty/livox_ros_driver)
 
 include(cmake/packages.cmake)
 
-
-# options
-option(WITH_IVOX_NODE_TYPE_PHC "Use PHC instead of default ivox node" OFF)
-
-if (WITH_IVOX_NODE_TYPE_PHC)
-    message("USING_IVOX_NODE_TYPE_PHC")
-    add_definitions(-DIVOX_NODE_TYPE_PHC)
-else ()
-    message("USING_IVOX_NODE_TYPE_DEFAULT")
-endif()
-
 add_subdirectory(src)
 
-add_executable(lio_test test/lio_test.cc)
-target_link_libraries(lio_test
+add_executable(faster_lio3_test test/faster_lio3_test.cpp)
+target_link_libraries(faster_lio3_test
         ${PROJECT_NAME} gflags
         )
