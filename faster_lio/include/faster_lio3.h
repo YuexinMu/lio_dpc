@@ -69,6 +69,13 @@ private:
 
 
 private:
+  esekfom::esekf<state_ikfom, 12, input_ikfom> kf_; // esekf
+  state_ikfom state_point_;
+
+  // nearest neighbor type select
+  IVoxType::Options ivox_options_;
+  std::shared_ptr<IVoxType> ivox_ = nullptr;
+
   /// point clouds data
   pcl::VoxelGrid<PointType> voxel_scan_;    // voxel filter for current scan
   CloudPtr scan_undistort_{new PointCloudType()};  // scan after undistortion
@@ -81,14 +88,6 @@ private:
   std::vector<bool> point_selected_surf_;   // selected points
   VVec4F plane_coef_;                       // plane coeffs
 
-  ros::Publisher pub_odom_;
-  ros::Publisher pub_path_;
-  ros::Publisher pub_laser_cloud_world_;
-  ros::Publisher pub_laser_cloud_body_;
-  nav_msgs::Odometry odometry_;
-  nav_msgs::Path path_;
-
-  /// options
   double first_lidar_time_ = 0.0;
 
   /// statistics and flags ///
@@ -96,18 +95,16 @@ private:
   bool flg_EKF_inited_ = false;
   int effect_feat_num_ = 0;
 
-  esekfom::esekf<state_ikfom, 12, input_ikfom> kf_; // esekf
-  state_ikfom state_point_;                         // ekf current state
-
   geometry_msgs::PoseStamped msg_body_pose_;
 
-  // nearest neighbor type select
-  IVoxType::Options ivox_options_;
-  std::shared_ptr<IVoxType> ivox_ = nullptr;
+  size_t frame_id_ = 0;
 
-  ///////////////////////// loop closure ///////////////////////////
-  IdType frame_id_ = 0;
-
+  ros::Publisher pub_odom_;
+  ros::Publisher pub_path_;
+  ros::Publisher pub_laser_cloud_world_;
+  ros::Publisher pub_laser_cloud_body_;
+  nav_msgs::Odometry odometry_;
+  nav_msgs::Path path_;
 };
 
 } // namespace faster_lio

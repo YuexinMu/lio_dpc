@@ -98,6 +98,15 @@ private:
   std::deque<sensor_msgs::Imu::ConstPtr> imu_buffer_;
   std::deque<PointCloudType::Ptr> lidar_buffer_;
 
+  int scan_num_ = 0;
+
+  double lidar_mean_scantime_ = 0.0;
+  double last_timestamp_imu_ = -1.0;
+  double last_timestamp_lidar_ = 0;
+  bool timediff_set_flg_ = false;
+  double timediff_lidar_wrt_imu_ = 0.0;
+  bool lidar_pushed_ = false;
+
 protected:
   LIOConfig lio_config_;
   LIOProcessFuncType lio_process_func_;
@@ -111,22 +120,9 @@ protected:
   std::shared_ptr<PointCloudPreprocess> preprocess_ = nullptr;
   std::shared_ptr<ImuProcess> p_imu_ = nullptr;
 
-  // EKF inputs and output
-  MeasureGroup measures_;                           // sync IMU and lidar scan
-
+  MeasureGroup measures_; // sync IMU and lidar scan
 
   double lidar_end_time_ = 0;
-
-
-  double lidar_mean_scantime_ = 0.0;
-  int scan_num_ = 0;
-  double last_timestamp_imu_ = -1.0;
-  double last_timestamp_lidar_ = 0;
-  bool timediff_set_flg_ = false;
-  double timediff_lidar_wrt_imu_ = 0.0;
-  bool lidar_pushed_ = false;
-
-
 };
 
 
