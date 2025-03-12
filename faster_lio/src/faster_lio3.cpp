@@ -23,14 +23,14 @@ bool FasterLio3::Init(ros::NodeHandle &nh) {
   LioBase::Init(nh);
 
   // ivox params
-  nh.param<float>("ivox_grid_resolution", faster_lio_cfg_.resolution, 0.2);
-  nh.param<int>("ivox_nearby_type", faster_lio_cfg_.nearby_type, 18);
+  nh.param<float>("faster_lio/ivox_grid_resolution", faster_lio_cfg_.resolution, 0.2);
+  nh.param<int>("faster_lio/ivox_nearby_type", faster_lio_cfg_.nearby_type, 18);
 
   // filter params
-  nh.param<float>("filter_size_map", faster_lio_cfg_.map_filter_size, 0.0);
-  nh.param<bool>("mapping/extrinsic_est_en", faster_lio_cfg_.extrinsic_est_en, true);
-  nh.param<float>("esti_plane_threshold", faster_lio_cfg_.plane_threshold, 0.1);
-  nh.param<int>("max_iteration", faster_lio_cfg_.max_iteration, 4);
+  nh.param<float>("faster_lio/filter_size_map", faster_lio_cfg_.map_filter_size, 0.0);
+  nh.param<bool>("faster_lio/extrinsic_est_en", faster_lio_cfg_.extrinsic_est_en, true);
+  nh.param<float>("faster_lio/plane_threshold", faster_lio_cfg_.plane_threshold, 0.1);
+  nh.param<int>("faster_lio/max_iteration", faster_lio_cfg_.max_iteration, 4);
 
   // TODO: (myx) The lio will drift when those functions be set in lio_base.
   // I don't know why.
@@ -119,7 +119,7 @@ void FasterLio3::Run(){
     flg_first_scan_ = false;
 
     LIOOutput lio_output(frame_id_, lidar_end_time_, State2SE3(state_point_),
-                         scan_down_body_, scan_down_body_);
+                         PointCloudLidarToIMU(scan_down_body_), scan_down_body_);
     if(lio_process_func_){
       lio_process_func_(lio_output);
     }
@@ -346,9 +346,9 @@ void FasterLio3::PointBodyToWorld(const PointType *pi, PointType *const po) {
   Vec3d p_global(state_point_.rot * (state_point_.offset_R_L_I * p_body + state_point_.offset_T_L_I) +
                  state_point_.pos);
 
-  po->x = p_global(0);
-  po->y = p_global(1);
-  po->z = p_global(2);
+  po->x = (float)p_global(0);
+  po->y = (float)p_global(1);
+  po->z = (float)p_global(2);
   po->intensity = pi->intensity;
 }
 
@@ -357,9 +357,9 @@ void FasterLio3::PointBodyToWorld(const Vec3f &pi, PointType *const po) {
   Vec3d p_global(state_point_.rot * (state_point_.offset_R_L_I * p_body + state_point_.offset_T_L_I) +
                  state_point_.pos);
 
-  po->x = p_global(0);
-  po->y = p_global(1);
-  po->z = p_global(2);
+  po->x = (float)p_global(0);
+  po->y = (float)p_global(1);
+  po->z = (float)p_global(2);
   po->intensity = std::abs(po->z);
 }
 
@@ -372,9 +372,9 @@ CloudPtr FasterLio3::PointCloudLidarToIMU(CloudPtr &pi) {
     Vec3d p_body_lidar(pi->points[i].x, pi->points[i].y, pi->points[i].z);
     Vec3d p_body_imu(state_point_.offset_R_L_I * p_body_lidar + state_point_.offset_T_L_I);
 
-    po->points[i].x = p_body_imu[0];
-    po->points[i].y = p_body_imu[0];
-    po->points[i].z = p_body_imu[0];
+    po->points[i].x = (float)p_body_imu[0];
+    po->points[i].y = (float)p_body_imu[0];
+    po->points[i].z = (float)p_body_imu[0];
     po->points[i].intensity = pi->points[i].intensity;
   }
 
