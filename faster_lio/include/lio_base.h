@@ -106,10 +106,6 @@ protected:
   std::shared_ptr<PointCloudPreprocess> preprocess_ = nullptr;
   std::shared_ptr<ImuProcess> p_imu_ = nullptr;
 
-  /// ros pub and sub stuffs
-  ros::Subscriber sub_pcl_;
-  ros::Subscriber sub_imu_;
-
   // EKF inputs and output
   MeasureGroup measures_;                           // sync IMU and lidar scan
 

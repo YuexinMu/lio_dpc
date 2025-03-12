@@ -33,7 +33,6 @@ bool FasterLio3::Init(ros::NodeHandle &nh) {
   nh.param<int>("max_iteration", faster_lio_cfg_.max_iteration, 4);
 
   ivox_options_.resolution_ = faster_lio_cfg_.resolution;
-
   if (faster_lio_cfg_.nearby_type == 0) {
     ivox_options_.nearby_type_ = IVoxType::NearbyType::CENTER;
   } else if (faster_lio_cfg_.nearby_type == 6) {
@@ -46,23 +45,23 @@ bool FasterLio3::Init(ros::NodeHandle &nh) {
     LOG(WARNING) << "unknown ivox_nearby_type, use NEARBY18";
     ivox_options_.nearby_type_ = IVoxType::NearbyType::NEARBY18;
   }
-  voxel_scan_.setLeafSize(lio_config_.filter_size_surf,
-                          lio_config_.filter_size_surf,
-                          lio_config_.filter_size_surf);
-
 
   SubAndPubToROS(nh);
 
-  if (preprocess_->GetLidarType() == LidarType::AVIA) {
-    sub_pcl_ = nh.subscribe<livox_ros_driver::CustomMsg>(lio_config_.lid_topic, 200000, [this](const livox_ros_driver::CustomMsg::ConstPtr &msg) { LivoxPCLCallBack(msg); });
-  } else {
-    sub_pcl_ = nh.subscribe<sensor_msgs::PointCloud2>(lio_config_.lid_topic, 200000, [this](const sensor_msgs::PointCloud2::ConstPtr &msg) { StandardPCLCallBack(msg); });
-  }
-  sub_imu_ = nh.subscribe<sensor_msgs::Imu>(lio_config_.imu_topic, 200000,[this](const sensor_msgs::Imu::ConstPtr &msg) { IMUCallBack(msg); });
 
+  // TODO: (myx) The lio will drift when those functions be set in lio_base. I don't know why.
+  static ros::Subscriber sub_pcl, sub_imu;
+  if (preprocess_->GetLidarType() == LidarType::AVIA) {
+    sub_pcl = nh.subscribe<livox_ros_driver::CustomMsg>(lio_config_.lid_topic, 200000, [this](const livox_ros_driver::CustomMsg::ConstPtr &msg) { LivoxPCLCallBack(msg); });
+  } else {
+    sub_pcl = nh.subscribe<sensor_msgs::PointCloud2>(lio_config_.lid_topic, 200000, [this](const sensor_msgs::PointCloud2::ConstPtr &msg) { StandardPCLCallBack(msg); });
+  }
+  sub_imu = nh.subscribe<sensor_msgs::Imu>(lio_config_.imu_topic, 200000,[this](const sensor_msgs::Imu::ConstPtr &msg) { IMUCallBack(msg); });
 
   ivox_ = std::make_shared<IVoxType>(ivox_options_);
-
+  voxel_scan_.setLeafSize(lio_config_.filter_size_surf,
+                          lio_config_.filter_size_surf,
+                          lio_config_.filter_size_surf);
   // esekf init
   std::vector<double> epsi(23, 0.001);
   kf_.init_dyn_share(
@@ -319,8 +318,6 @@ void FasterLio3::PublishPointCloudWorld() {
 void FasterLio3::PublishPointCloudBody() {
   unsigned long size = scan_undistort_->points.size();
   PointCloudType::Ptr laser_cloud_imu_body(new PointCloudType(size, 1));
-
-  //  pcl::transformPointCloud(*laser_cloud_imu_body, *scan_undistort_, current_pose.matrix());
 
   for (int i = 0; i < size; i++) {
     PointBodyLidarToIMU(&scan_undistort_->points[i], &laser_cloud_imu_body->points[i]);

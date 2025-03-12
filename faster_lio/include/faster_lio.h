@@ -25,18 +25,6 @@
 
 namespace faster_lio{
 
-struct FasterLioConfig{
-  // ivox params
-  float resolution;
-  int nearby_type;
-
-  // filter params
-  float map_filter_size;
-  bool extrinsic_est_en;
-  float plane_threshold;
-  int max_iteration;
-};
-
 class FasterLio2 {
 public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
