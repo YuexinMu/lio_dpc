@@ -137,7 +137,6 @@ void FasterLio3::Run(){
 
     double solve_H_time = 0;
     // update the observation model, will call nn and point-to-plane residual computation
-    //    paper10_test_mtx_.lock();
     kf_.update_iterated_dyn_share_modified(options::LASER_POINT_COV, solve_H_time);
 
     // save the state
