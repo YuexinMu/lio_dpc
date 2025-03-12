@@ -26,45 +26,25 @@ FasterLio3::~FasterLio3(){
 bool FasterLio3::Init(ros::NodeHandle &nh) {
   LioBase::Init(nh);
 
-  if(!InitParamsFromROS(nh)){
-    LOG(ERROR) << "InitParamsFromROS ERROR!";
-    return false;
-  }
+  // ivox params
+  nh.param<float>("ivox_grid_resolution", faster_lio_cfg_.resolution, 0.2);
+  nh.param<int>("ivox_nearby_type", faster_lio_cfg_.nearby_type, 18);
 
-  SubAndPubToROS(nh);
+  // filter params
+  nh.param<float>("filter_size_map", faster_lio_cfg_.map_filter_size, 0.0);
+  nh.param<bool>("mapping/extrinsic_est_en", faster_lio_cfg_.extrinsic_est_en, true);
+  nh.param<float>("esti_plane_threshold", faster_lio_cfg_.plane_threshold, 0.1);
+  nh.param<int>("max_iteration", faster_lio_cfg_.max_iteration, 4);
 
-  ivox_ = std::make_shared<IVoxType>(ivox_options_);
+  ivox_options_.resolution_ = faster_lio_cfg_.resolution;
 
-  // esekf init
-  std::vector<double> epsi(23, 0.001);
-  kf_.init_dyn_share(
-      get_f, df_dx, df_dw,
-      [this](state_ikfom &s, esekfom::dyn_share_datastruct<double> &ekfom_data) { ObsModel(s, ekfom_data); },
-      options::NUM_MAX_ITERATIONS, epsi.data());
-  return true;
-}
-
-
-bool FasterLio3::InitParamsFromROS(ros::NodeHandle &nh){
-  int nn_type, ivox_nearby_type;
-
-  nh.param<float>("ivox_grid_resolution", ivox_options_.resolution_, 0.2);
-  nh.param<int>("nearest_neighbor_type", nn_type, 1);
-  nh.param<int>("ivox_nearby_type", ivox_nearby_type, 18);
-  nh.param<float>("esti_plane_threshold", options::ESTI_PLANE_THRESHOLD, 0.1);
-  nh.param<int>("max_iteration", options::NUM_MAX_ITERATIONS, 4);
-
-  nh.param<bool>("mapping/extrinsic_est_en", extrinsic_est_en_, true);
-
-  nh.param<float>("filter_size_map", filter_size_map_min_, 0.0);
-
-  if (ivox_nearby_type == 0) {
+  if (faster_lio_cfg_.nearby_type == 0) {
     ivox_options_.nearby_type_ = IVoxType::NearbyType::CENTER;
-  } else if (ivox_nearby_type == 6) {
+  } else if (faster_lio_cfg_.nearby_type == 6) {
     ivox_options_.nearby_type_ = IVoxType::NearbyType::NEARBY6;
-  } else if (ivox_nearby_type == 18) {
+  } else if (faster_lio_cfg_.nearby_type == 18) {
     ivox_options_.nearby_type_ = IVoxType::NearbyType::NEARBY18;
-  } else if (ivox_nearby_type == 26) {
+  } else if (faster_lio_cfg_.nearby_type == 26) {
     ivox_options_.nearby_type_ = IVoxType::NearbyType::NEARBY26;
   } else {
     LOG(WARNING) << "unknown ivox_nearby_type, use NEARBY18";
@@ -74,22 +54,29 @@ bool FasterLio3::InitParamsFromROS(ros::NodeHandle &nh){
                           lio_config_.filter_size_surf,
                           lio_config_.filter_size_surf);
 
-  return true;
-}
-void FasterLio3::SubAndPubToROS(ros::NodeHandle &nh){
-  // ROS subscribe initialization
-  std::string lidar_topic, imu_topic, rtk_topic;
-  nh.param<std::string>("common/lid_topic", lidar_topic, "/livox/lidar");
-  nh.param<std::string>("common/imu_topic", imu_topic, "/livox/imu");
-  nh.param<std::string>("common/rtk_topic", rtk_topic, "/fix");
+
+  SubAndPubToROS(nh);
 
   if (preprocess_->GetLidarType() == LidarType::AVIA) {
-    sub_pcl_ = nh.subscribe<livox_ros_driver::CustomMsg>(lidar_topic, 200000, [this](const livox_ros_driver::CustomMsg::ConstPtr &msg) { LivoxPCLCallBack(msg); });
+    sub_pcl_ = nh.subscribe<livox_ros_driver::CustomMsg>(lio_config_.lid_topic, 200000, [this](const livox_ros_driver::CustomMsg::ConstPtr &msg) { LivoxPCLCallBack(msg); });
   } else {
-    sub_pcl_ = nh.subscribe<sensor_msgs::PointCloud2>(lidar_topic, 200000, [this](const sensor_msgs::PointCloud2::ConstPtr &msg) { StandardPCLCallBack(msg); });
+    sub_pcl_ = nh.subscribe<sensor_msgs::PointCloud2>(lio_config_.lid_topic, 200000, [this](const sensor_msgs::PointCloud2::ConstPtr &msg) { StandardPCLCallBack(msg); });
   }
-  sub_imu_ = nh.subscribe<sensor_msgs::Imu>(imu_topic, 200000,[this](const sensor_msgs::Imu::ConstPtr &msg) { IMUCallBack(msg); });
+  sub_imu_ = nh.subscribe<sensor_msgs::Imu>(lio_config_.imu_topic, 200000,[this](const sensor_msgs::Imu::ConstPtr &msg) { IMUCallBack(msg); });
 
+
+  ivox_ = std::make_shared<IVoxType>(ivox_options_);
+
+  // esekf init
+  std::vector<double> epsi(23, 0.001);
+  kf_.init_dyn_share(
+      get_f, df_dx, df_dw,
+      [this](state_ikfom &s, esekfom::dyn_share_datastruct<double> &ekfom_data) { ObsModel(s, ekfom_data); },
+      faster_lio_cfg_.max_iteration, epsi.data());
+  return true;
+}
+
+void FasterLio3::SubAndPubToROS(ros::NodeHandle &nh){
   // ROS publisher init
   path_.header.stamp = ros::Time::now();
   path_.header.frame_id = lio_config_.init_frame;
@@ -207,7 +194,7 @@ void FasterLio3::ObsModel(state_ikfom &s, esekfom::dyn_share_datastruct<double> 
       point_selected_surf_[i] = points_near.size() >= options::MIN_NUM_MATCH_POINTS;
 
       if (point_selected_surf_[i]) {
-        point_selected_surf_[i] = esti_plane(plane_coef_[i], points_near, options::ESTI_PLANE_THRESHOLD);
+        point_selected_surf_[i] = esti_plane(plane_coef_[i], points_near, faster_lio_cfg_.plane_threshold);
       }
     }
 
@@ -265,7 +252,7 @@ void FasterLio3::ObsModel(state_ikfom &s, esekfom::dyn_share_datastruct<double> 
     Vec3f C(Rt * norm_vec);
     Vec3f A(point_crossmat * C);
 
-    if (extrinsic_est_en_) {
+    if (faster_lio_cfg_.extrinsic_est_en) {
       Vec3f B(point_be_crossmat * off_R.transpose() * C);
       ekfom_data.h_x.block<1, 12>(i, 0) << norm_vec[0], norm_vec[1], norm_vec[2], A[0], A[1], A[2], B[0],
           B[1], B[2], C[0], C[1], C[2];
@@ -453,13 +440,13 @@ void FasterLio3::MapIncremental(){
       const PointVector &points_near = nearest_points_[i];
 
       Eigen::Vector3f center =
-          ((point_world.getVector3fMap() / filter_size_map_min_).array().floor() + 0.5) * filter_size_map_min_;
+          ((point_world.getVector3fMap() / faster_lio_cfg_.map_filter_size).array().floor() + 0.5) * faster_lio_cfg_.map_filter_size;
 
       Eigen::Vector3f dis_2_center = points_near[0].getVector3fMap() - center;
 
-      if (fabs(dis_2_center.x()) > 0.5 * filter_size_map_min_ &&
-          fabs(dis_2_center.y()) > 0.5 * filter_size_map_min_ &&
-          fabs(dis_2_center.z()) > 0.5 * filter_size_map_min_) {
+      if (fabs(dis_2_center.x()) > 0.5 * faster_lio_cfg_.map_filter_size &&
+          fabs(dis_2_center.y()) > 0.5 * faster_lio_cfg_.map_filter_size &&
+          fabs(dis_2_center.z()) > 0.5 * faster_lio_cfg_.map_filter_size) {
         point_no_need_down_sample.emplace_back(point_world);
         return;
       }

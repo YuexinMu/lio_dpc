@@ -17,40 +17,10 @@ void LioBase::LiarInertialOdometryThread() {
 }
 
 bool LioBase::Init(ros::NodeHandle &nh) {
-  preprocess_ = std::make_shared<PointCloudPreprocess>();
-  p_imu_ = std::make_shared<ImuProcess>();
-
   LoadParams(nh);
 
-  return true;
-}
-
-bool LioBase::LoadParams(ros::NodeHandle &nh) {
-  // get params from param server
-
-  nh.param<bool>("common/time_sync_en", lio_config_.time_sync_en, false);
-  nh.param<std::string>("publish/tf_imu_frame", lio_config_.body_frame, "body");
-  nh.param<std::string>("publish/tf_world_frame", lio_config_.init_frame, "camera_init");
-
-
-  nh.param<double>("mapping/gyr_cov", lio_config_.gyr_cov, 0.1);
-  nh.param<double>("mapping/acc_cov", lio_config_.acc_cov, 0.1);
-  nh.param<double>("mapping/b_gyr_cov", lio_config_.b_gyr_cov, 0.0001);
-  nh.param<double>("mapping/b_acc_cov", lio_config_.b_acc_cov, 0.0001);
-
-  nh.param<int>("preprocess/lidar_type", lio_config_.lidar_type, 1);
-  nh.param<double>("preprocess/blind", lio_config_.blind, 0.01);
-  nh.param<float>("preprocess/time_scale", lio_config_.time_scale, 1e-3);
-  nh.param<int>("preprocess/scan_line", lio_config_.scan_line, 16);
-
-  nh.param<int>("point_filter_num", lio_config_.point_filter_num, 2);
-  nh.param<float>("filter_size_surf", lio_config_.filter_size_surf, 0.5);
-  nh.param<bool>("feature_extract_enable", lio_config_.feature_extract_enable, false);
-
-
-  nh.param<std::vector<double>>("mapping/extrinsic_T", extrinT_, std::vector<double>());
-  nh.param<std::vector<double>>("mapping/extrinsic_R", extrinR_, std::vector<double>());
-
+  preprocess_ = std::make_shared<PointCloudPreprocess>();
+  p_imu_ = std::make_shared<ImuProcess>();
 
   preprocess_->Blind() = lio_config_.blind;
   preprocess_->TimeScale() = lio_config_.time_scale;
@@ -73,14 +43,45 @@ bool LioBase::LoadParams(ros::NodeHandle &nh) {
     return false;
   }
 
-  Vec3d lidar_T_wrt_IMU = VecFromArray<double>(extrinT_);
-  Mat3d lidar_R_wrt_IMU = MatFromArray<double>(extrinR_);
+  Vec3d lidar_T_wrt_IMU = VecFromArray<double>(lio_config_.extrinsic_T);
+  Mat3d lidar_R_wrt_IMU = MatFromArray<double>(lio_config_.extrinsic_R);
 
   p_imu_->SetExtrinsic(lidar_T_wrt_IMU, lidar_R_wrt_IMU);
   p_imu_->SetGyrCov(Vec3d(lio_config_.gyr_cov, lio_config_.gyr_cov, lio_config_.gyr_cov));
   p_imu_->SetAccCov(Vec3d(lio_config_.acc_cov, lio_config_.acc_cov, lio_config_.acc_cov));
   p_imu_->SetGyrBiasCov(Vec3d(lio_config_.b_gyr_cov, lio_config_.b_gyr_cov, lio_config_.b_gyr_cov));
   p_imu_->SetAccBiasCov(Vec3d(lio_config_.b_acc_cov, lio_config_.b_acc_cov, lio_config_.b_acc_cov));
+
+  return true;
+}
+
+bool LioBase::LoadParams(ros::NodeHandle &nh) {
+  // common params
+  nh.param<std::string>("common/lid_topic", lio_config_.lid_topic, "/livox/lidar");
+  nh.param<std::string>("common/imu_topic", lio_config_.imu_topic, "/livox/imu");
+  nh.param<bool>("common/time_sync_en", lio_config_.time_sync_en, false);
+
+  nh.param<std::string>("publish/tf_imu_frame", lio_config_.body_frame, "body");
+  nh.param<std::string>("publish/tf_world_frame", lio_config_.init_frame, "camera_init");
+
+
+  nh.param<double>("mapping/gyr_cov", lio_config_.gyr_cov, 0.1);
+  nh.param<double>("mapping/acc_cov", lio_config_.acc_cov, 0.1);
+  nh.param<double>("mapping/b_gyr_cov", lio_config_.b_gyr_cov, 0.0001);
+  nh.param<double>("mapping/b_acc_cov", lio_config_.b_acc_cov, 0.0001);
+
+  nh.param<int>("preprocess/lidar_type", lio_config_.lidar_type, 1);
+  nh.param<double>("preprocess/blind", lio_config_.blind, 0.01);
+  nh.param<float>("preprocess/time_scale", lio_config_.time_scale, 1e-3);
+  nh.param<int>("preprocess/scan_line", lio_config_.scan_line, 16);
+
+  nh.param<int>("point_filter_num", lio_config_.point_filter_num, 2);
+  nh.param<float>("filter_size_surf", lio_config_.filter_size_surf, 0.5);
+  nh.param<bool>("feature_extract_enable", lio_config_.feature_extract_enable, false);
+
+
+  nh.param<std::vector<double>>("mapping/extrinsic_T", lio_config_.extrinsic_T, std::vector<double>());
+  nh.param<std::vector<double>>("mapping/extrinsic_R", lio_config_.extrinsic_R, std::vector<double>());
 
   return true;
 }

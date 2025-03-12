@@ -20,9 +20,9 @@ struct FasterLioConfig{
   int nearby_type;
 
   // filter params
-  double map_filter_size;
+  float map_filter_size;
   bool extrinsic_est_en;
-  double plane_threshold;
+  float plane_threshold;
   int max_iteration;
 };
 
@@ -43,6 +43,8 @@ public:
                 esekfom::dyn_share_datastruct<double> &ekfom_data);
 
 private:
+  FasterLioConfig faster_lio_cfg_;
+
   template <typename T> void SetPoseStamp(T &out);
   SopSE3 State2SE3(state_ikfom state);
 
@@ -51,7 +53,6 @@ private:
   void MapIncremental();
 
   void SubAndPubToROS(ros::NodeHandle &nh);
-  bool InitParamsFromROS(ros::NodeHandle &nh);
 
 
   // debug save / show
@@ -82,9 +83,7 @@ private:
   std::vector<bool> point_selected_surf_;   // selected points
   VVec4F plane_coef_;                       // plane coeffs
 
-  /// ros pub and sub stuffs
-  ros::Subscriber sub_pcl_;
-  ros::Subscriber sub_imu_;
+
 
 
   ros::Publisher pub_odom_;

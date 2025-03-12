@@ -54,8 +54,8 @@ struct LIOConfig {
   double b_gyr_cov;
 
   // lidar-imu params
-  std::vector<double> extrinsic_T;
-  std::vector<double> extrinsic_R;
+  std::vector<double> extrinsic_T{3, 0.0};
+  std::vector<double> extrinsic_R{9, 0.0};
 
   // preprocess params
   int point_filter_num;
@@ -106,6 +106,10 @@ protected:
   std::shared_ptr<PointCloudPreprocess> preprocess_ = nullptr;
   std::shared_ptr<ImuProcess> p_imu_ = nullptr;
 
+  /// ros pub and sub stuffs
+  ros::Subscriber sub_pcl_;
+  ros::Subscriber sub_imu_;
+
   // EKF inputs and output
   MeasureGroup measures_;                           // sync IMU and lidar scan
 
@@ -130,17 +134,11 @@ protected:
   int publish_count_ = 0;
   bool lidar_pushed_ = false;
 
-  std::string world_frame_id_;
-
-  float filter_size_surf_min_ = 0.0;
-  float filter_size_map_min_ = 0.0;
-
   pcl::VoxelGrid<PointType> voxel_scan_;    // voxel filter for current scan
 
 
-  bool extrinsic_est_en_ = true;
-  std::vector<double> extrinT_{3, 0.0}; // lidar-imu translation
-  std::vector<double> extrinR_{9, 0.0}; // lidar-imu rotation
+//  std::vector<double> extrinT_{3, 0.0}; // lidar-imu translation
+//  std::vector<double> extrinR_{9, 0.0}; // lidar-imu rotation
 };
 
 
