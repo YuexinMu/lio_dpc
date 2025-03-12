@@ -109,10 +109,6 @@ protected:
   // EKF inputs and output
   MeasureGroup measures_;                           // sync IMU and lidar scan
 
-    /// nearest neighbor type select
-  IVoxType::Options ivox_options_;
-  std::shared_ptr<IVoxType> ivox_ = nullptr;
-
   std::mutex mtx_buffer_;
   std::deque<double> time_buffer_;
   std::deque<sensor_msgs::Imu::ConstPtr> imu_buffer_;
@@ -127,10 +123,8 @@ protected:
   double last_timestamp_lidar_ = 0;
   bool timediff_set_flg_ = false;
   double timediff_lidar_wrt_imu_ = 0.0;
-  int publish_count_ = 0;
   bool lidar_pushed_ = false;
 
-  pcl::VoxelGrid<PointType> voxel_scan_;    // voxel filter for current scan
 
 };
 

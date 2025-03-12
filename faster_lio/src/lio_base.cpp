@@ -135,7 +135,6 @@ void LioBase::LivoxPCLCallBack(const livox_ros_driver::CustomMsg::ConstPtr &msg)
 }
 
 void LioBase::IMUCallBack(const sensor_msgs::Imu::ConstPtr &msg_in) {
-  publish_count_++;
   sensor_msgs::Imu::Ptr msg(new sensor_msgs::Imu(*msg_in));
 
   if (abs(timediff_lidar_wrt_imu_) > 0.1 && lio_config_.time_sync_en) {

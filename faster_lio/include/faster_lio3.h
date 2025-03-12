@@ -70,6 +70,7 @@ private:
 
 private:
   /// point clouds data
+  pcl::VoxelGrid<PointType> voxel_scan_;    // voxel filter for current scan
   CloudPtr scan_undistort_{new PointCloudType()};  // scan after undistortion
   CloudPtr scan_down_body_{new PointCloudType()};  // downsampled scan in body
   CloudPtr scan_down_world_{new PointCloudType()}; // downsampled scan in world
@@ -100,6 +101,9 @@ private:
 
   geometry_msgs::PoseStamped msg_body_pose_;
 
+  // nearest neighbor type select
+  IVoxType::Options ivox_options_;
+  std::shared_ptr<IVoxType> ivox_ = nullptr;
 
   ///////////////////////// loop closure ///////////////////////////
   IdType frame_id_ = 0;

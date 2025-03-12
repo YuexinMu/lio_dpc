@@ -32,6 +32,18 @@ bool FasterLio3::Init(ros::NodeHandle &nh) {
   nh.param<float>("esti_plane_threshold", faster_lio_cfg_.plane_threshold, 0.1);
   nh.param<int>("max_iteration", faster_lio_cfg_.max_iteration, 4);
 
+  // TODO: (myx) The lio will drift when those functions be set in lio_base.
+  // I don't know why.
+  static ros::Subscriber sub_pcl, sub_imu;
+  if (preprocess_->GetLidarType() == LidarType::AVIA) {
+    sub_pcl = nh.subscribe<livox_ros_driver::CustomMsg>(lio_config_.lid_topic, 200000, [this](const livox_ros_driver::CustomMsg::ConstPtr &msg) { LivoxPCLCallBack(msg); });
+  } else {
+    sub_pcl = nh.subscribe<sensor_msgs::PointCloud2>(lio_config_.lid_topic, 200000, [this](const sensor_msgs::PointCloud2::ConstPtr &msg) { StandardPCLCallBack(msg); });
+  }
+  sub_imu = nh.subscribe<sensor_msgs::Imu>(lio_config_.imu_topic, 200000,[this](const sensor_msgs::Imu::ConstPtr &msg) { IMUCallBack(msg); });
+
+  SubAndPubToROS(nh);
+
   ivox_options_.resolution_ = faster_lio_cfg_.resolution;
   if (faster_lio_cfg_.nearby_type == 0) {
     ivox_options_.nearby_type_ = IVoxType::NearbyType::CENTER;
@@ -45,19 +57,6 @@ bool FasterLio3::Init(ros::NodeHandle &nh) {
     LOG(WARNING) << "unknown ivox_nearby_type, use NEARBY18";
     ivox_options_.nearby_type_ = IVoxType::NearbyType::NEARBY18;
   }
-
-  SubAndPubToROS(nh);
-
-
-  // TODO: (myx) The lio will drift when those functions be set in lio_base. I don't know why.
-  static ros::Subscriber sub_pcl, sub_imu;
-  if (preprocess_->GetLidarType() == LidarType::AVIA) {
-    sub_pcl = nh.subscribe<livox_ros_driver::CustomMsg>(lio_config_.lid_topic, 200000, [this](const livox_ros_driver::CustomMsg::ConstPtr &msg) { LivoxPCLCallBack(msg); });
-  } else {
-    sub_pcl = nh.subscribe<sensor_msgs::PointCloud2>(lio_config_.lid_topic, 200000, [this](const sensor_msgs::PointCloud2::ConstPtr &msg) { StandardPCLCallBack(msg); });
-  }
-  sub_imu = nh.subscribe<sensor_msgs::Imu>(lio_config_.imu_topic, 200000,[this](const sensor_msgs::Imu::ConstPtr &msg) { IMUCallBack(msg); });
-
   ivox_ = std::make_shared<IVoxType>(ivox_options_);
   voxel_scan_.setLeafSize(lio_config_.filter_size_surf,
                           lio_config_.filter_size_surf,
@@ -312,7 +311,6 @@ void FasterLio3::PublishPointCloudWorld() {
   laserCloudmsg.header.stamp = ros::Time().fromSec(lidar_end_time_);
   laserCloudmsg.header.frame_id = lio_config_.init_frame;
   pub_laser_cloud_world_.publish(laserCloudmsg);
-  publish_count_ -= options::PUBFRAME_PERIOD;
 }
 
 void FasterLio3::PublishPointCloudBody() {
@@ -328,7 +326,6 @@ void FasterLio3::PublishPointCloudBody() {
   laserCloudmsg.header.stamp = ros::Time().fromSec(lidar_end_time_);
   laserCloudmsg.header.frame_id = lio_config_.body_frame;
   pub_laser_cloud_body_.publish(laserCloudmsg);
-  publish_count_ -= options::PUBFRAME_PERIOD;
 }
 
 // private
