@@ -376,26 +376,6 @@ void FasterLio3::PointBodyLidarToIMU(PointType const *const pi, PointType *const
   po->intensity = pi->intensity;
 }
 
-void FasterLio3::SopSE3ToTransOrientation(SopSE3 &se_3, Vec3d &trans, Vec4d &ori){
-  trans.x() = se_3.translation().x();
-  trans.y() = se_3.translation().y();
-  trans.z() = se_3.translation().z();
-  ori.x() = se_3.so3().unit_quaternion().x();
-  ori.y() = se_3.so3().unit_quaternion().y();
-  ori.z() = se_3.so3().unit_quaternion().z();
-  ori.w() = se_3.so3().unit_quaternion().w();
-}
-
-void FasterLio3::SopSE3ToPose(SopSE3 se_3, geometry_msgs::Pose &pose){
-  pose.position.x = se_3.translation().x();
-  pose.position.y = se_3.translation().y();
-  pose.position.z = se_3.translation().z();
-  pose.orientation.x = se_3.so3().unit_quaternion().x();
-  pose.orientation.y = se_3.so3().unit_quaternion().y();
-  pose.orientation.z = se_3.so3().unit_quaternion().z();
-  pose.orientation.w = se_3.so3().unit_quaternion().w();
-}
-
 void FasterLio3::MapIncremental(){
   PointVector points_to_add;
   PointVector point_no_need_down_sample;

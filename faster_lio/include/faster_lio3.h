@@ -58,8 +58,6 @@ private:
   void PointBodyToWorld(PointType const *pi, PointType *const po);
   void PointBodyToWorld(const Vec3f &pi, PointType *const po);
   void PointBodyLidarToIMU(PointType const *const pi, PointType *const po);
-  void SopSE3ToTransOrientation(SopSE3 &se_3, Vec3d &trans, Vec4d &ori);
-  void SopSE3ToPose(SopSE3 se_3, geometry_msgs::Pose &pose);
 
   // publish data
   void PublishPath();
