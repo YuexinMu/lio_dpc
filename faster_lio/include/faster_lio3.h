@@ -69,8 +69,6 @@ private:
 
 
 private:
-
-
   /// point clouds data
   CloudPtr scan_undistort_{new PointCloudType()};  // scan after undistortion
   CloudPtr scan_down_body_{new PointCloudType()};  // downsampled scan in body
@@ -82,9 +80,6 @@ private:
   std::vector<bool> point_selected_surf_;   // selected points
   VVec4F plane_coef_;                       // plane coeffs
 
-
-
-
   ros::Publisher pub_odom_;
   ros::Publisher pub_path_;
   ros::Publisher pub_laser_cloud_world_;
@@ -92,32 +87,16 @@ private:
   nav_msgs::Odometry odometry_;
   nav_msgs::Path path_;
 
-
-
-
-
   /// options
   double first_lidar_time_ = 0.0;
 
   /// statistics and flags ///
   bool flg_first_scan_ = true;
   bool flg_EKF_inited_ = false;
-  int pcd_index_ = 0;
   int effect_feat_num_ = 0;
 
-  /////////////////////// ///////////////////////////////////////////////////////
   esekfom::esekf<state_ikfom, 12, input_ikfom> kf_; // esekf
   state_ikfom state_point_;                         // ekf current state
-
-  /////////////////////////  debug show / save /////////////////////////////////////////////////////////
-  bool output_debug_en_ = false;
-  bool scan_pub_en_ = false;
-  bool dense_pub_en_ = false;
-  bool scan_body_pub_en_ = false;
-  bool pcd_save_en_ = false;
-  int pcd_save_interval_ = -1;
-  bool traj_save_en_ = false;
-  std::string dataset_;
 
   geometry_msgs::PoseStamped msg_body_pose_;
 

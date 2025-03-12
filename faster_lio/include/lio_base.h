@@ -136,9 +136,6 @@ protected:
 
   pcl::VoxelGrid<PointType> voxel_scan_;    // voxel filter for current scan
 
-
-//  std::vector<double> extrinT_{3, 0.0}; // lidar-imu translation
-//  std::vector<double> extrinR_{9, 0.0}; // lidar-imu rotation
 };
 
 

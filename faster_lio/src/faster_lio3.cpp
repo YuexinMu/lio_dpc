@@ -306,16 +306,7 @@ void FasterLio3::PublishOdom() {
 
 void FasterLio3::PublishPointCloudWorld() {
   PointCloudType::Ptr laserCloudWorld;
-  if (dense_pub_en_) {
-    PointCloudType::Ptr laserCloudFullRes(scan_undistort_);
-    unsigned long size = laserCloudFullRes->points.size();
-    laserCloudWorld.reset(new PointCloudType(size, 1));
-    for (int i = 0; i < size; i++) {
-      PointBodyToWorld(&laserCloudFullRes->points[i], &laserCloudWorld->points[i]);
-    }
-  } else {
-    laserCloudWorld = scan_down_world_;
-  }
+  laserCloudWorld = scan_down_world_;
 
   sensor_msgs::PointCloud2 laserCloudmsg;
   pcl::toROSMsg(*laserCloudWorld, laserCloudmsg);
@@ -323,7 +314,6 @@ void FasterLio3::PublishPointCloudWorld() {
   laserCloudmsg.header.frame_id = lio_config_.init_frame;
   pub_laser_cloud_world_.publish(laserCloudmsg);
   publish_count_ -= options::PUBFRAME_PERIOD;
-
 }
 
 void FasterLio3::PublishPointCloudBody() {
