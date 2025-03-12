@@ -90,65 +90,58 @@ void FasterLio3::Run(){
     return;
   }
 
-  bool return_flag = false;
-  Timer::Evaluate([&](){
-    // IMU process, kf prediction, undistortion
-    p_imu_->Process(measures_, kf_, scan_undistort_);
+  // IMU process, kf prediction, undistortion
+  p_imu_->Process(measures_, kf_, scan_undistort_);
 
-    if (scan_undistort_->empty() || (scan_undistort_ == nullptr)) {
-      LOG(WARNING) << "No point, skip this scan!";
-      return_flag = true;
-      return;
-    }
-
-    // down_sample
-    voxel_scan_.setInputCloud(scan_undistort_);
-    voxel_scan_.filter(*scan_down_body_);
-    unsigned long cur_pts = scan_down_body_->size();
-    if (cur_pts <= 5) {
-      LOG(WARNING) << "Too few points, skip this scan!" << scan_undistort_->size() << ", " << scan_down_body_->size();
-      return_flag = true;
-      return;
-    }
-    if(flg_first_scan_){
-      ivox_->AddPoints(scan_undistort_->points);
-      first_lidar_time_ = measures_.lidar_beg_time_;
-
-      scan_down_world_->resize(cur_pts);
-      for(int i = 0; i < cur_pts; i++)
-      {
-        PointBodyToWorld(&(scan_down_body_->points[i]), &(scan_down_world_->points[i]));
-      }
-      flg_first_scan_ = false;
-
-      frame_id_++;
-
-      return_flag = true;
-      return;
-    }
-
-    flg_EKF_inited_ = (measures_.lidar_beg_time_ - first_lidar_time_) >= options::INIT_TIME;
-
-    scan_down_world_->resize(cur_pts);
-    nearest_points_.resize(cur_pts);
-    residuals_.resize(cur_pts, 0);
-    point_selected_surf_.resize(cur_pts, true);
-    plane_coef_.resize(cur_pts, Vec4f::Zero());
-
-    double solve_H_time = 0;
-    // update the observation model, will call nn and point-to-plane residual computation
-    kf_.update_iterated_dyn_share_modified(options::LASER_POINT_COV, solve_H_time);
-
-    // save the state
-    state_point_ = kf_.get_x();
-  }, "Process Time Per Scan:");
-
-  if(return_flag){
+  if (scan_undistort_->empty() || (scan_undistort_ == nullptr)) {
+    LOG(WARNING) << "No point, skip this scan!";
     return;
   }
 
+  // down_sample
+  voxel_scan_.setInputCloud(scan_undistort_);
+  voxel_scan_.filter(*scan_down_body_);
+  unsigned long cur_pts = scan_down_body_->size();
+  if (cur_pts <= 5) {
+    LOG(WARNING) << "Too few points, skip this scan!" << scan_undistort_->size()
+                 << ", " << scan_down_body_->size();
+    return;
+  }
+  if(flg_first_scan_){
+    ivox_->AddPoints(scan_undistort_->points);
+    first_lidar_time_ = measures_.lidar_beg_time_;
+
+    scan_down_world_->resize(cur_pts);
+    for(int i = 0; i < cur_pts; i++)
+    {
+      PointBodyToWorld(&(scan_down_body_->points[i]), &(scan_down_world_->points[i]));
+    }
+    flg_first_scan_ = false;
+
+    frame_id_++;
+
+    return;
+  }
+
+  flg_EKF_inited_ = (measures_.lidar_beg_time_ - first_lidar_time_) >= options::INIT_TIME;
+
+  scan_down_world_->resize(cur_pts);
+  nearest_points_.resize(cur_pts);
+  residuals_.resize(cur_pts, 0);
+  point_selected_surf_.resize(cur_pts, true);
+  plane_coef_.resize(cur_pts, Vec4f::Zero());
+
+  double solve_H_time = 0;
+  // update the observation model, will call nn and point-to-plane residual computation
+  kf_.update_iterated_dyn_share_modified(options::LASER_POINT_COV, solve_H_time);
+  // save the state
+  state_point_ = kf_.get_x();
+
+
   // update local map
   MapIncremental();
+
+
 
   PublishPath();
   PublishOdom();
