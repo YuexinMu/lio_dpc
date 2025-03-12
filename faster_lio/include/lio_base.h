@@ -24,14 +24,14 @@ namespace faster_lio{
 
 struct LIOOutput {
   LIOOutput() = default;
-  LIOOutput(size_t i, double t, const SopSE3& p, CloudPtr sc_body, CloudPtr sc_w)
-      :id(i), timestamp(t), pose(p), scan_body(std::move(sc_body)),
+  LIOOutput(size_t i, double t, const SopSE3& p, CloudPtr sc_imu, CloudPtr sc_w)
+      :id(i), timestamp(t), pose(p), scan_imu(std::move(sc_imu)),
         scan_world(std::move(sc_w)){};
 
   size_t id = 0;
   double timestamp = 0.0;
   SopSE3 pose;
-  CloudPtr scan_body = nullptr;
+  CloudPtr scan_imu = nullptr;
   CloudPtr scan_world = nullptr;
 };
 
