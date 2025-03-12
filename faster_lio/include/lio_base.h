@@ -93,6 +93,11 @@ using IVoxType = IVox<3, IVoxNodeType::DEFAULT, PointType>;
 private:
   bool LoadParams(ros::NodeHandle &nh);
 
+  std::mutex mtx_buffer_;
+  std::deque<double> time_buffer_;
+  std::deque<sensor_msgs::Imu::ConstPtr> imu_buffer_;
+  std::deque<PointCloudType::Ptr> lidar_buffer_;
+
 protected:
   LIOConfig lio_config_;
   LIOProcessFuncType lio_process_func_;
@@ -109,16 +114,12 @@ protected:
   // EKF inputs and output
   MeasureGroup measures_;                           // sync IMU and lidar scan
 
-  std::mutex mtx_buffer_;
-  std::deque<double> time_buffer_;
-  std::deque<sensor_msgs::Imu::ConstPtr> imu_buffer_;
-  std::deque<PointCloudType::Ptr> lidar_buffer_;
-
 
   double lidar_end_time_ = 0;
+
+
   double lidar_mean_scantime_ = 0.0;
   int scan_num_ = 0;
-
   double last_timestamp_imu_ = -1.0;
   double last_timestamp_lidar_ = 0;
   bool timediff_set_flg_ = false;
