@@ -1,0 +1,5 @@
+.idea
+*/log/
+
+# Generated catkin workspace entry point.
+/CMakeLists.txt

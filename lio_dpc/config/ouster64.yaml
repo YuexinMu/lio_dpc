@@ -1,0 +1,77 @@
+# KFG-LIO parameters for Ouster-64 / CQU. Angles in loop_closure are degrees.
+common:
+  dataset: ouster
+  lid_topic: /ouster/points
+  imu_topic: /ouster/imu
+  time_sync_en: false
+  world_frame: camera_init
+  imu_frame: body
+preprocess:
+  lidar_type: 3
+  scan_line: 64
+  blind: 1
+  time_scale: 1e-3
+mapping:
+  worker_threads: 4  # Bound parallel point matching on servers with many cores.
+  acc_cov: 0.2
+  gyr_cov: 0.2
+  b_acc_cov: 0.002
+  b_gyr_cov: 0.002
+  fov_degree: 180
+  det_range: 150.0
+  extrinsic_est_en: true
+  extrinsic_T:
+  - 0.0
+  - 0.0
+  - 0.0
+  extrinsic_R:
+  - 1
+  - 0
+  - 0
+  - 0
+  - 1
+  - 0
+  - 0
+  - 0
+  - 1
+publish:
+  odom_topic: /Odometry
+  path_topic: /path
+  cloud_world_topic: /cloud_registered
+  cloud_body_topic: /cloud_registered_body
+  scan_2d_publish_en: false
+  scan_publish_en: true
+  dense_publish_en: false
+  scan_bodyframe_pub_en: true
+lio_base:
+  base_frame: body  # DPC consumes IMU poses; no base_link conversion is needed.
+path_save_en: true
+output_debug_en: false
+pcd_save:
+  pcd_save_en: false
+  interval: -1
+feature_extract_enable: false
+point_filter_num: 6
+max_iteration: 3
+filter_size_surf: 0.5
+filter_size_map: 0.5
+cube_side_length: 1000
+nearest_neighbor_type: 1
+ivox_grid_resolution: 0.5
+ivox_nearby_type: 18
+esti_plane_threshold: 0.1
+loop_closure:
+  loop_closure_frequency: 100
+  graph_iter_num: 50
+  history_time_threshold: 60.0
+  lp_distance_threshold: 50.0
+  lp_ndt_trans_score_threshold: 5.0
+  lp_ndt_fitness_score_threshold: 1.0
+  lp_pose_noise: 0.01
+  lp_angle_noise: 0.05
+  kf_num_sub_map: 20
+  min_id_threshold: 20
+  skip_id: 10
+  loop_sparse_enable: true
+  loop_closure_enable: true
+  sparse_time_weight: 0.5

@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<package format="2">
+  <name>lio_dpc</name>
+  <version>0.1.0</version>
+  <description>LIO-DPC loop detection, sparsification and local pose graph optimization.</description>
+  <maintainer email="myx1992468@gmail.com">myx</maintainer>
+  <license>BSD</license>
+  <buildtool_depend>catkin</buildtool_depend>
+  <depend version_gte="0.1.0">simple_lio</depend>
+  <depend>roscpp</depend>
+  <depend>roslib</depend>
+  <depend>geometry_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>visualization_msgs</depend>
+  <depend>pcl_ros</depend>
+  <depend>tf</depend>
+  <depend>eigen</depend>
+  <depend>sophus</depend>
+  <depend>libgoogle-glog-dev</depend>
+  <depend>libgflags-dev</depend>
+  <depend>suitesparse</depend>
+  <depend>libboost-filesystem-dev</depend>
+  <depend>libboost-system-dev</depend>
+  <exec_depend>rosbag</exec_depend>
+  <exec_depend>rviz</exec_depend>
+</package>
