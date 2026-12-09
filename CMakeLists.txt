@@ -1,5 +1,5 @@
-cmake_minimum_required(VERSION 3.14)
-project(lio_dpc)
+cmake_minimum_required(VERSION 3.16)
+project(lio_dpc VERSION 0.2.0)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -10,10 +10,22 @@ include(cmake/packages.cmake)
 add_subdirectory(src)
 add_executable(run_lio_mapping src/run_lio_mapping.cc)
 target_link_libraries(run_lio_mapping lio_dpc)
-add_dependencies(run_lio_mapping ${catkin_EXPORTED_TARGETS})
-install(TARGETS lio_dpc run_lio_mapping
-  ARCHIVE DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
-  LIBRARY DESTINATION ${CATKIN_PACKAGE_LIB_DESTINATION}
-  RUNTIME DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
-install(DIRECTORY include/${PROJECT_NAME}/ DESTINATION ${CATKIN_PACKAGE_INCLUDE_DESTINATION})
-install(DIRECTORY config launch DESTINATION ${CATKIN_PACKAGE_SHARE_DESTINATION})
+# The fetched optimizer's shared libraries must also exist in the install tree.
+set_target_properties(lio_dpc core stuff solver_cholmod PROPERTIES INSTALL_RPATH "$ORIGIN")
+set_target_properties(run_lio_mapping PROPERTIES INSTALL_RPATH "$ORIGIN/..")
+install(TARGETS lio_dpc EXPORT lio_dpcTargets
+  ARCHIVE DESTINATION lib LIBRARY DESTINATION lib RUNTIME DESTINATION bin)
+install(TARGETS core stuff solver_cholmod
+  ARCHIVE DESTINATION lib LIBRARY DESTINATION lib RUNTIME DESTINATION bin)
+install(TARGETS run_lio_mapping DESTINATION lib/${PROJECT_NAME})
+install(DIRECTORY include/ DESTINATION include)
+install(DIRECTORY config launch DESTINATION share/${PROJECT_NAME})
+ament_export_targets(lio_dpcTargets HAS_LIBRARY_TARGET)
+ament_export_dependencies(simple_lio ${ROS_DEPENDENCIES})
+if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(ros2_backend_test test/ros2_backend_test.cpp)
+  target_link_libraries(ros2_backend_test lio_dpc)
+  set_tests_properties(ros2_backend_test PROPERTIES ENVIRONMENT "ROS_DOMAIN_ID=79;ROS_LOCALHOST_ONLY=1")
+endif()
+ament_package()

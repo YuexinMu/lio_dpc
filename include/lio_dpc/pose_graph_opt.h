@@ -1,12 +1,12 @@
 // A temporary graph over one loop interval; no persistent global graph is retained.
 #pragma once
-#include <ros/ros.h>
+#include <rclcpp/rclcpp.hpp>
 #include "lio_dpc/common_lib.h"
 
 namespace lio_dpc {
 class PoseGraphOpt {
  public:
-  void Init(ros::NodeHandle& nh);
+  void Init(const rclcpp::Node::SharedPtr& node);
   bool Optimize(const ChainSnapshot& snapshot, const LoopCandidate& loop,
                 PoseVector& optimized_poses) const;
  private:

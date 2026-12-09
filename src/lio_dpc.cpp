@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
-#include <ros/package.h>
 
 namespace lio_dpc {
 namespace {
@@ -15,43 +14,44 @@ double Milliseconds(const Clock::time_point& start) {
 
 DPC::~DPC() { Finish(); }
 
-bool DPC::Init(ros::NodeHandle& nh, std::shared_ptr<simple_lio::LioBase> frontend) {
-  if (initialized_ || !frontend) return false;
-  nh.param("common/world_frame", world_frame_id_, world_frame_id_);
-  nh.param("common/imu_frame", imu_frame_id_, imu_frame_id_);
-  nh.param("publish/tf_world_frame", world_frame_id_, world_frame_id_);
-  nh.param("publish/tf_imu_frame", imu_frame_id_, imu_frame_id_);
-  nh.param("common/dataset", dataset_, dataset_);
-  nh.param("common/log_dir", log_dir_, ros::package::getPath("lio_dpc") + "/log");
-  nh.param("common/save_trajectory", save_trajectory_, save_trajectory_);
-  nh.param("path_save_en", save_trajectory_, save_trajectory_);
-  nh.param("loop_closure/loop_closure_enable", loop_enabled_, loop_enabled_);
-  nh.param("loop_closure/loop_sparse_enable", sparse_enabled_, sparse_enabled_);
-  nh.param("loop_closure/sparse_time_weight", sparse_time_weight_, sparse_time_weight_);
-  nh.param("keyframe/delta_translation", keyframe_translation_, keyframe_translation_);
+bool DPC::Init(const rclcpp::Node::SharedPtr& node, std::shared_ptr<simple_lio::LioBase> frontend) {
+  if (initialized_ || !frontend || !node) return false;
+  node_ = node;
+  world_frame_id_ = simple_lio::Parameter(node, "common.world_frame", world_frame_id_);
+  imu_frame_id_ = simple_lio::Parameter(node, "common.imu_frame", imu_frame_id_);
+  world_frame_id_ = simple_lio::Parameter(node, "publish.tf_world_frame", world_frame_id_);
+  imu_frame_id_ = simple_lio::Parameter(node, "publish.tf_imu_frame", imu_frame_id_);
+  dataset_ = simple_lio::Parameter(node, "common.dataset", dataset_);
+  log_dir_ = simple_lio::Parameter(node, "common.log_dir", std::string("log"));
+  save_trajectory_ = simple_lio::Parameter(node, "common.save_trajectory", save_trajectory_);
+  save_trajectory_ = simple_lio::Parameter(node, "path_save_en", save_trajectory_);
+  loop_enabled_ = simple_lio::Parameter(node, "loop_closure.loop_closure_enable", loop_enabled_);
+  sparse_enabled_ = simple_lio::Parameter(node, "loop_closure.loop_sparse_enable", sparse_enabled_);
+  sparse_time_weight_ = simple_lio::Parameter(node, "loop_closure.sparse_time_weight", sparse_time_weight_);
+  keyframe_translation_ = simple_lio::Parameter(node, "keyframe.delta_translation", keyframe_translation_);
   double keyframe_degree = 10.0;
-  nh.param("keyframe/delta_degree", keyframe_degree, keyframe_degree);
+  keyframe_degree = simple_lio::Parameter(node, "keyframe.delta_degree", keyframe_degree);
   keyframe_rotation_ = std::max(0.0, keyframe_degree) * M_PI / 180.0;
   keyframe_translation_ = std::max(0.0, keyframe_translation_);
   sparse_time_weight_ = std::isfinite(sparse_time_weight_) ? std::max(0.0, std::min(1.0, sparse_time_weight_)) : 0.5;
-  nh.param("publish/opt_path_period", path_publish_period_, path_publish_period_);
+  path_publish_period_ = simple_lio::Parameter(node, "publish.opt_path_period", path_publish_period_);
   path_publish_period_ = std::max(0.0, path_publish_period_);
   if (dataset_.empty()) dataset_ = "default";
   // A dataset is a name below log_dir, never an absolute path or parent traversal.
   if (dataset_ == "." || dataset_ == ".." || dataset_.find('/') != std::string::npos ||
       dataset_.find('\\') != std::string::npos) {
-    ROS_ERROR("common/dataset must be a directory name");
+    RCLCPP_ERROR(node_->get_logger(), "common/dataset must be a directory name");
     return false;
   }
-  loop_detector_.Init(nh);
-  graph_optimizer_.Init(nh);
-  path_publisher_ = nh.advertise<nav_msgs::Path>("/opt_path", 2, true);
-  odometry_publisher_ = nh.advertise<nav_msgs::Odometry>("/opt_odometry", 20);
-  loops_publisher_ = nh.advertise<visualization_msgs::MarkerArray>("/loop_closure", 2, true);
+  loop_detector_.Init(node);
+  graph_optimizer_.Init(node);
+  path_publisher_ = node->create_publisher<nav_msgs::msg::Path>("opt_path", rclcpp::QoS(1).transient_local());
+  odometry_publisher_ = node->create_publisher<nav_msgs::msg::Odometry>("opt_odometry", 20);
+  loops_publisher_ = node->create_publisher<visualization_msgs::msg::MarkerArray>("loop_closure", rclcpp::QoS(1).transient_local());
   original_path_.header.frame_id = world_frame_id_;
   frontend_ = std::move(frontend);
   frontend_->SetLIOProcessFunc([this](const LIOOutput& output) { ProcessLIO(output); });
-  if (!frontend_->Init(nh)) {
+  if (!frontend_->Init(node)) {
     frontend_->SetLIOProcessFunc({});
     frontend_.reset();
     return false;
@@ -62,7 +62,7 @@ bool DPC::Init(ros::NodeHandle& nh, std::shared_ptr<simple_lio::LioBase> fronten
     loop_thread_ = std::thread(&DPC::LoopWorker, this);
     graph_thread_ = std::thread(&DPC::GraphWorker, this);
   }
-  ROS_INFO_STREAM("LIO-DPC: keyframes " << keyframe_translation_ << " m / " << keyframe_degree
+  RCLCPP_INFO_STREAM(node_->get_logger(), "LIO-DPC: keyframes " << keyframe_translation_ << " m / " << keyframe_degree
                   << " deg; loop closure " << (loop_enabled_ ? "on" : "off")
                   << "; sparse selection " << (sparse_enabled_ ? "on" : "off"));
   return true;
@@ -100,7 +100,7 @@ void DPC::ProcessLIO(const LIOOutput& output) {
     have_keyframe_ = false;
     have_output_ = false;
     last_path_publish_ = -1.0;
-    ROS_WARN("LIO timestamp/frame ID reset: cleared the chain and invalidated previous graph jobs");
+    RCLCPP_WARN(node_->get_logger(), "LIO timestamp/frame ID reset: cleared the chain and invalidated previous graph jobs");
   }
   if (have_output_ && output.timestamp <= last_timestamp_) return;
   last_timestamp_ = output.timestamp;
@@ -126,11 +126,11 @@ void DPC::ProcessLIO(const LIOOutput& output) {
   // latest optimized keyframe; it never writes into the live ESKF or local map.
   const Pose corrected = chain_.CorrectPose(output.pose);
   const auto message = PoseToMessage(corrected, output.timestamp, world_frame_id_);
-  nav_msgs::Odometry odometry;
+  nav_msgs::msg::Odometry odometry;
   odometry.header = message.header;
   odometry.child_frame_id = imu_frame_id_;
   odometry.pose.pose = message.pose;
-  odometry_publisher_.publish(odometry);
+  odometry_publisher_->publish(odometry);
   if (last_path_publish_ < 0.0 || output.timestamp - last_path_publish_ >= path_publish_period_) {
     PublishPath();
     last_path_publish_ = output.timestamp;
@@ -161,14 +161,14 @@ void DPC::LoopWorker() {
         std::lock_guard<std::mutex> lock(graph_mutex_);
         pending_loops_.push_back(loop);
         graph_cv_.notify_one();
-        ROS_INFO_STREAM("LIO-DPC loop " << loop.pre_id << " -> " << loop.cur_id
+        RCLCPP_INFO_STREAM(node_->get_logger(), "LIO-DPC loop " << loop.pre_id << " -> " << loop.cur_id
                         << ", NDT score " << loop.ndt_score << ", fitness " << loop.fitness_score);
       }
       if (snapshot.generation == chain_.Generation()) {
         RecordRuntime(snapshot.frames[request.id].timestamp, "loop_detection", Milliseconds(start));
       }
     } catch (const std::exception& error) {
-      ROS_ERROR_STREAM("Loop detection failed: " << error.what());
+      RCLCPP_ERROR_STREAM(node_->get_logger(), "Loop detection failed: " << error.what());
     }
   }
   {
@@ -210,34 +210,36 @@ void DPC::GraphWorker() {
         RecordRuntime(loop.cur_timestamp, "graph_optimization", Milliseconds(start));
         PublishPath();
         PublishLoops();
-        ROS_INFO_STREAM("LIO-DPC optimized keyframes [" << loop.pre_id << ", " << loop.cur_id << "]");
+        RCLCPP_INFO_STREAM(node_->get_logger(), "LIO-DPC optimized keyframes [" << loop.pre_id << ", " << loop.cur_id << "]");
       }
     } catch (const std::exception& error) {
-      ROS_ERROR_STREAM("Local graph optimization failed: " << error.what());
+      RCLCPP_ERROR_STREAM(node_->get_logger(), "Local graph optimization failed: " << error.what());
     }
   }
 }
 
 void DPC::PublishPath() {
+  if (!rclcpp::ok(node_->get_node_base_interface()->get_context())) return;
   std::lock_guard<std::mutex> lock(publish_mutex_);
-  path_publisher_.publish(ChainToPath(chain_.Snapshot(), world_frame_id_));
+  path_publisher_->publish(ChainToPath(chain_.Snapshot(), world_frame_id_));
 }
 
 void DPC::PublishLoops() {
+  if (!rclcpp::ok(node_->get_node_base_interface()->get_context())) return;
   LoopVector loops;
   {
     std::lock_guard<std::mutex> lock(graph_mutex_);
     loops = accepted_loops_;
   }
   const ChainSnapshot snapshot = chain_.Snapshot();
-  visualization_msgs::MarkerArray markers;
-  visualization_msgs::Marker marker;
+  visualization_msgs::msg::MarkerArray markers;
+  visualization_msgs::msg::Marker marker;
   marker.header.frame_id = world_frame_id_;
-  if (!snapshot.frames.empty()) marker.header.stamp.fromSec(snapshot.frames.back().timestamp);
+  if (!snapshot.frames.empty()) marker.header.stamp = simple_lio::TimeFromSeconds(snapshot.frames.back().timestamp);
   marker.ns = "lio_dpc_loops";
   marker.id = 0;
-  marker.type = visualization_msgs::Marker::LINE_LIST;
-  marker.action = visualization_msgs::Marker::ADD;
+  marker.type = visualization_msgs::msg::Marker::LINE_LIST;
+  marker.action = visualization_msgs::msg::Marker::ADD;
   marker.pose.orientation.w = 1.0;
   marker.scale.x = 0.15;
   marker.color.r = 1.0;
@@ -247,13 +249,13 @@ void DPC::PublishLoops() {
     if (loop.generation != snapshot.generation || loop.cur_id >= snapshot.frames.size()) continue;
     for (const size_t id : {loop.pre_id, loop.cur_id}) {
       const auto& position = snapshot.frames[id].opti_pose.translation();
-      geometry_msgs::Point point;
+      geometry_msgs::msg::Point point;
       point.x = position.x(); point.y = position.y(); point.z = position.z();
       marker.points.push_back(point);
     }
   }
   markers.markers.push_back(marker);
-  loops_publisher_.publish(markers);
+  loops_publisher_->publish(markers);
 }
 
 void DPC::RecordRuntime(double timestamp, const std::string& stage, double milliseconds) {

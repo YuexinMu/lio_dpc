@@ -51,16 +51,16 @@ Eigen::Matrix<double, 6, 6> Information(double position_noise, double angle_nois
 }
 }  // namespace
 
-void PoseGraphOpt::Init(ros::NodeHandle& nh) {
-  nh.param("loop_closure/graph_iter_num", iterations_, iterations_);
-  nh.param("loop_closure/lidar_pose_noise", lidar_position_noise_, 0.01);
-  nh.param("loop_closure/lp_pose_noise", loop_position_noise_, 0.01);
+void PoseGraphOpt::Init(const rclcpp::Node::SharedPtr& node) {
+  iterations_ = simple_lio::Parameter(node, "loop_closure.graph_iter_num", iterations_);
+  lidar_position_noise_ = simple_lio::Parameter(node, "loop_closure.lidar_pose_noise", 0.01);
+  loop_position_noise_ = simple_lio::Parameter(node, "loop_closure.lp_pose_noise", 0.01);
   double lidar_degree = 0.1, loop_degree = 0.05;
-  nh.param("loop_closure/lidar_angle_noise", lidar_degree, lidar_degree);
-  nh.param("loop_closure/lp_angle_noise", loop_degree, loop_degree);
+  lidar_degree = simple_lio::Parameter(node, "loop_closure.lidar_angle_noise", lidar_degree);
+  loop_degree = simple_lio::Parameter(node, "loop_closure.lp_angle_noise", loop_degree);
   lidar_angle_noise_ = lidar_degree * M_PI / 180.0;
   loop_angle_noise_ = loop_degree * M_PI / 180.0;
-  nh.param("loop_closure/lp_robust_kernel_threshold", robust_delta_, 4.4);
+  robust_delta_ = simple_lio::Parameter(node, "loop_closure.lp_robust_kernel_threshold", 4.4);
   iterations_ = std::max(1, iterations_);
   lidar_position_noise_ = std::max(1e-6, lidar_position_noise_);
   loop_position_noise_ = std::max(1e-6, loop_position_noise_);

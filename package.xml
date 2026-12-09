@@ -1,21 +1,18 @@
 <?xml version="1.0"?>
-<package format="2">
+<package format="3">
   <name>lio_dpc</name>
-  <version>0.1.0</version>
-  <description>LIO-DPC loop detection, sparsification and local pose graph optimization.</description>
+  <version>0.2.0</version>
+  <description>LIO-DPC dynamic pose chain optimization and loop sparsification.</description>
   <maintainer email="myx1992468@gmail.com">myx</maintainer>
   <license>BSD</license>
-  <buildtool_depend>catkin</buildtool_depend>
-  <depend version_gte="0.1.0">simple_lio</depend>
-  <depend>roscpp</depend>
-  <depend>roslib</depend>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend version_gte="0.2.0">simple_lio</depend>
+  <depend>rclcpp</depend>
   <depend>geometry_msgs</depend>
   <depend>nav_msgs</depend>
   <depend>sensor_msgs</depend>
   <depend>std_msgs</depend>
   <depend>visualization_msgs</depend>
-  <depend>pcl_ros</depend>
-  <depend>tf</depend>
   <depend>eigen</depend>
   <depend>sophus</depend>
   <depend>libgoogle-glog-dev</depend>
@@ -23,6 +20,11 @@
   <depend>suitesparse</depend>
   <depend>libboost-filesystem-dev</depend>
   <depend>libboost-system-dev</depend>
-  <exec_depend>rosbag</exec_depend>
-  <exec_depend>rviz</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>rosbag2</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+  <test_depend>ament_cmake_gtest</test_depend>
+  <export><build_type>ament_cmake</build_type></export>
 </package>

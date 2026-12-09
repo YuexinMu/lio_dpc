@@ -82,17 +82,19 @@ lio_dpc/                        # ROS package and repository root
 
 ## Environment
 
+The `ros2` branch targets **ROS 2 Foxy on Ubuntu 20.04**. The `main` branch retains the ROS 1 implementation.
+
 The current implementation has been built and run with:
 
 | Component | Environment / requirement |
 | --- | --- |
 | Operating system | Ubuntu 20.04 |
-| ROS | ROS 1 Noetic |
+| ROS | ROS 2 Foxy |
 | Compiler | GCC 9 with C++17 support |
-| CMake | 3.14 or newer |
-| Build tool | catkin_tools |
+| CMake | 3.16 or newer |
+| Build tool | colcon / ament_cmake |
 
-The main dependencies are Eigen, PCL, Sophus, glog, gflags, TBB, Boost, SuiteSparse, and [simple_lio](https://github.com/YuexinMu/simple_lio) (>= 0.1.0). ROS Noetic should already be installed and its package repositories configured.
+The main dependencies are Eigen, PCL, Sophus, glog, gflags, TBB, Boost, SuiteSparse, and [simple_lio](https://github.com/YuexinMu/simple_lio) (>= 0.2.0, `ros2` branch). ROS 2 Foxy should already be installed and its package repositories configured.
 
 ### Installation
 
@@ -101,19 +103,19 @@ Install the build tools:
 ```bash
 sudo apt-get update
 sudo apt-get install -y \
-  build-essential cmake git python3-catkin-tools python3-rosdep \
+  build-essential cmake git python3-colcon-common-extensions python3-rosdep \
   libblas-dev liblapack-dev
 ```
 
-Clone the project and its ROS dependency into a catkin workspace:
+Clone the project and its ROS dependency into a colcon workspace:
 
 ```bash
-mkdir -p ~/lio_dpc_ws/src
-cd ~/lio_dpc_ws/src
-git clone https://github.com/YuexinMu/simple_lio.git
-git clone https://github.com/YuexinMu/lio_dpc.git
-cd ~/lio_dpc_ws
-source /opt/ros/noetic/setup.bash
+mkdir -p ~/lio_dpc_ros2_ws/src
+cd ~/lio_dpc_ros2_ws/src
+git clone -b ros2 https://github.com/YuexinMu/simple_lio.git
+git clone -b ros2 https://github.com/YuexinMu/lio_dpc.git
+cd ~/lio_dpc_ros2_ws
+source /opt/ros/foxy/setup.bash
 ```
 
 Initialize rosdep once if it has not already been initialized:
@@ -122,24 +124,21 @@ Initialize rosdep once if it has not already been initialized:
 sudo rosdep init
 ```
 
-Update the Noetic dependency index and install the package dependencies:
+Update the Foxy dependency index and install the package dependencies:
 
 ```bash
-rosdep update --rosdistro noetic --include-eol-distros
-rosdep install --from-paths src --ignore-src --rosdistro noetic -r -y
+rosdep update --rosdistro foxy --include-eol-distros
+rosdep install --from-paths src --ignore-src --rosdistro foxy -r -y
 ```
 
 Build and source the workspace:
 
 ```bash
-catkin config --extend /opt/ros/noetic
-catkin build -j8 -p1 --cmake-args \
-  -DCMAKE_BUILD_TYPE=Release \
-  -DPYTHON_EXECUTABLE=/usr/bin/python3
-source devel/setup.bash
+colcon build --executor sequential --cmake-args -DCMAKE_BUILD_TYPE=Release
+source install/setup.bash
 ```
 
-Use fewer build jobs if memory is limited. Source `~/lio_dpc_ws/devel/setup.bash` in each new terminal before running the nodes.
+Set `CMAKE_BUILD_PARALLEL_LEVEL` to limit compiler parallelism if needed. Source `~/lio_dpc_ros2_ws/install/setup.bash` in each new terminal before running the nodes.
 
 ### g2o
 
@@ -150,9 +149,8 @@ The first configuration requires access to GitHub. Downloaded sources and build 
 For an offline build, obtain and extract the [same g2o revision](https://github.com/RainerKuemmerle/g2o/tree/6759465171a21087b47c246b611ab0aa19bd3be6), then supply its source directory:
 
 ```bash
-catkin build -j8 -p1 --cmake-args \
+colcon build --executor sequential --cmake-args \
   -DCMAKE_BUILD_TYPE=Release \
-  -DPYTHON_EXECUTABLE=/usr/bin/python3 \
   -DFETCHCONTENT_SOURCE_DIR_G2O=/path/to/extracted/g2o
 ```
 
@@ -160,61 +158,72 @@ Other dependencies are located through `find_package`. Custom installations can 
 
 ## Quick Start
 
-Use a ROS bag from an open dataset such as **UTBM** or **NCLT**. The pipeline subscribes to LiDAR and IMU topics and requires no dataset-specific directory layout or loader.
+Use a ROS 2 bag from an open dataset such as **UTBM** or **NCLT**. The pipeline subscribes to LiDAR and IMU topics and requires no dataset-specific directory layout or loader.
 
 Inspect the available topics:
 
 ```bash
-rosbag info /path/to/utbm.bag
+ros2 bag info /path/to/utbm_bag
 ```
 
 Use a sensor configuration matching the recording, with [ouster64.yaml](config/ouster64.yaml) as a reference. Set the input topics to those in your bag:
 
 ```yaml
-common:
-  lid_topic: /your_lidar_topic
-  imu_topic: /your_imu_topic
+/**:
+  ros__parameters:
+    common:
+      lid_topic: /your_lidar_topic
+      imu_topic: /your_imu_topic
 ```
+
+Keep the `/**: ros__parameters:` wrapper when editing the YAML. ROS 2 uses dot-separated parameter names (for example `common.lid_topic`). Extrinsic arrays and floating-point parameters must use decimal values such as `1.0`.
 
 The LiDAR type, scan timing, and LiDAR–IMU extrinsics should match the sensors used in the recording. The included YAML is an Ouster-64 example.
 
 Start LIO-DPC in the first terminal:
 
 ```bash
-source ~/lio_dpc_ws/devel/setup.bash
-roslaunch lio_dpc lio_mapping.launch \
+source ~/lio_dpc_ros2_ws/install/setup.bash
+ros2 launch lio_dpc lio_mapping.launch.py \
   config:=/path/to/lio.yaml \
-  use_sim_time:=true \
+  use_sim_time:=false \
   dataset:=utbm
 ```
 
 Play the bag in a second terminal:
 
 ```bash
-source ~/lio_dpc_ws/devel/setup.bash
-rosbag play --clock /path/to/utbm.bag
+source ~/lio_dpc_ros2_ws/install/setup.bash
+ros2 bag play /path/to/utbm_bag
 ```
 
-The same commands apply to NCLT and other ROS bags: use the corresponding bag path, sensor configuration, and input topics. `dataset` only names the output directory; it does not select a dataset reader or input format. Press `Ctrl+C` in the LIO-DPC terminal after playback to save the trajectories and shut down.
+The Foxy rosbag2 player does not provide the newer `--clock` option. Keep `use_sim_time:=false` for ordinary bags; enable it when `/clock` is recorded in the bag or supplied separately. Output trajectory timestamps always come from the LiDAR messages.
+
+ROS 1 `.bag` files must first be converted to rosbag2 format, or replayed through a separately configured ROS 1–ROS 2 bridge. This node consumes ROS 2 messages directly.
+
+The same commands apply to NCLT and other ROS 2 bags: use the corresponding bag path, sensor configuration, and input topics. `dataset` only names the output directory; it does not select a dataset reader or input format. Press `Ctrl+C` in the LIO-DPC terminal after playback to save the trajectories and shut down.
 
 Useful launch arguments:
 
 | Argument | Default | Description |
 | --- | --- | --- |
 | `config` | `<lio_dpc>/config/ouster64.yaml` | Sensor and algorithm configuration |
-| `use_sim_time` | `false` | Set to `true` when playing bags with `--clock` |
+| `use_sim_time` | `false` | Set to `true` only when a `/clock` source is present |
 | `nearest_neighbor_type` | `1` | `1`: ikd-Tree; `2`: iVox |
 | `loop_closure` | `true` | Enable loop detection and optimization |
 | `save_path` | `true` | Save trajectories and timing records at shutdown |
 | `dataset` | `ouster` | Output subdirectory name |
-| `log_dir` | `<lio_dpc package>/log` | Output root directory |
+| `log_dir` | `log` | Output root, relative to the launch working directory unless absolute |
+| `namespace` | empty | ROS namespace for the node |
+
+LiDAR and IMU subscriptions use sensor-data QoS (best effort, volatile), compatible with both best-effort sensor publishers and reliable bag publishers. `/opt_path` and `/loop_closure` use reliable, transient-local QoS so a late subscriber can request the latest result. All pose headers use `camera_init` by default, with `body` as the odometry child frame.
 
 ## Trajectory Output and Evaluation
 
 With `save_path:=true` and `dataset:=utbm`, a normal shutdown writes:
 
 ```text
-<lio_dpc package>/log/utbm/
+<log_dir>/utbm/
 ├── ori_path.txt          # Frontend poses at processed-frame timestamps
 ├── opt_path.txt          # Optimized keyframe poses
 └── run_time_log.csv      # timestamp,stage,time_ms
@@ -231,7 +240,7 @@ timestamp tx ty tz qx qy qz qw
 If a synchronized ground-truth trajectory is available in TUM format, absolute pose error can be evaluated with [evo](https://github.com/MichaelGrupp/evo/wiki/Metrics):
 
 ```bash
-trajectory_dir="$(rospack find lio_dpc)/log/utbm"
+trajectory_dir="/path/to/log/utbm"
 
 evo_ape tum /path/to/ground_truth.txt "$trajectory_dir/ori_path.txt" --align --plot
 evo_ape tum /path/to/ground_truth.txt "$trajectory_dir/opt_path.txt" --align --plot

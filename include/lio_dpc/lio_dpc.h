@@ -7,9 +7,9 @@
 #include <thread>
 #include <atomic>
 #include <string>
-#include <nav_msgs/Odometry.h>
-#include <nav_msgs/Path.h>
-#include <visualization_msgs/MarkerArray.h>
+#include <nav_msgs/msg/odometry.hpp>
+#include <nav_msgs/msg/path.hpp>
+#include <visualization_msgs/msg/marker_array.hpp>
 #include "lio_base.h"
 #include "lio_dpc/dynamic_pose_chain.h"
 #include "lio_dpc/loop_closure_detection.h"
@@ -20,7 +20,7 @@ class DPC {
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
   ~DPC();
-  bool Init(ros::NodeHandle& nh, std::shared_ptr<simple_lio::LioBase> frontend);
+  bool Init(const rclcpp::Node::SharedPtr& node, std::shared_ptr<simple_lio::LioBase> frontend);
   void Run();
   void Finish();
  private:
@@ -63,8 +63,11 @@ class DPC {
   double last_timestamp_ = 0.0;
   double last_path_publish_ = -1.0;
   Pose last_keyframe_pose_;
-  nav_msgs::Path original_path_;
-  ros::Publisher path_publisher_, odometry_publisher_, loops_publisher_;
+  nav_msgs::msg::Path original_path_;
+  rclcpp::Node::SharedPtr node_;
+  rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr path_publisher_;
+  rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr odometry_publisher_;
+  rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr loops_publisher_;
   std::vector<RuntimeEntry> runtime_entries_;
 };
 }  // namespace lio_dpc

@@ -7,14 +7,14 @@
 
 namespace lio_dpc {
 namespace {
-bool SavePathTum(const std::string& filename, const nav_msgs::Path& path) {
+bool SavePathTum(const std::string& filename, const nav_msgs::msg::Path& path) {
   std::ofstream file(filename);
   if (!file.is_open()) return false;
   file << std::fixed << std::setprecision(9);
   for (const auto& pose : path.poses) {
     const auto& p = pose.pose.position;
     const auto& q = pose.pose.orientation;
-    file << pose.header.stamp.toSec() << ' ' << p.x << ' ' << p.y << ' ' << p.z << ' '
+    file << rclcpp::Time(pose.header.stamp).seconds() << ' ' << p.x << ' ' << p.y << ' ' << p.z << ' '
          << q.x << ' ' << q.y << ' ' << q.z << ' ' << q.w << '\n';
   }
   file.flush();
@@ -28,10 +28,10 @@ void DPC::SaveTrajectory() {
   boost::system::error_code error;
   boost::filesystem::create_directories(directory, error);
   if (error) {
-    ROS_ERROR_STREAM("Cannot create trajectory directory " << directory << ": " << error.message());
+    RCLCPP_ERROR_STREAM(node_->get_logger(), "Cannot create trajectory directory " << directory << ": " << error.message());
     return;
   }
-  const nav_msgs::Path optimized = ChainToPath(chain_.Snapshot(), world_frame_id_);
+  const nav_msgs::msg::Path optimized = ChainToPath(chain_.Snapshot(), world_frame_id_);
   const bool original_saved = SavePathTum((directory / "ori_path.txt").string(), original_path_);
   const bool optimized_saved = SavePathTum((directory / "opt_path.txt").string(), optimized);
   std::ofstream runtime((directory / "run_time_log.csv").string());
@@ -41,9 +41,9 @@ void DPC::SaveTrajectory() {
   }
   runtime.flush();
   if (!original_saved || !optimized_saved || !runtime.good()) {
-    ROS_ERROR_STREAM("Trajectory save failed in " << directory);
+    RCLCPP_ERROR_STREAM(node_->get_logger(), "Trajectory save failed in " << directory);
   } else {
-    ROS_INFO_STREAM("Saved " << original_path_.poses.size() << " filter poses and " << optimized.poses.size()
+    RCLCPP_INFO_STREAM(node_->get_logger(), "Saved " << original_path_.poses.size() << " filter poses and " << optimized.poses.size()
                     << " optimized keyframes to " << directory);
   }
 }

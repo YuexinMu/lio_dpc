@@ -1,13 +1,13 @@
 // Geometric candidate search and coarse-to-fine NDT verification.
 #pragma once
-#include <ros/ros.h>
+#include <rclcpp/rclcpp.hpp>
 #include "lio_dpc/common_lib.h"
 
 namespace lio_dpc {
 class LoopClosureDetection {
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-  void Init(ros::NodeHandle& nh);
+  void Init(const rclcpp::Node::SharedPtr& node);
   void Reset();
   bool Detect(const ChainSnapshot& snapshot, size_t current_id, LoopCandidate& loop);
   // Paper Eqs. (20)-(21): normalized elapsed time and NDT matching quality.

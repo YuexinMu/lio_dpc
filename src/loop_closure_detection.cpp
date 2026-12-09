@@ -18,29 +18,29 @@ CloudPtr VoxelCloud(const CloudConstPtr& cloud, double leaf) {
 }
 }  // namespace
 
-void LoopClosureDetection::Init(ros::NodeHandle& nh) {
+void LoopClosureDetection::Init(const rclcpp::Node::SharedPtr& node) {
   int min_id = 50, skip_id = 5, submap_frames = 10;
-  nh.param("loop_closure/min_id", min_id, min_id);
-  nh.param("loop_closure/skip_id", skip_id, skip_id);
-  nh.param("loop_closure/kf_num_submap", submap_frames, submap_frames);
+  min_id = simple_lio::Parameter(node, "loop_closure.min_id", min_id);
+  skip_id = simple_lio::Parameter(node, "loop_closure.skip_id", skip_id);
+  submap_frames = simple_lio::Parameter(node, "loop_closure.kf_num_submap", submap_frames);
   // These parameter names retain kfg_lio configuration compatibility.
-  nh.param("loop_closure/min_id_threshold", min_id, min_id);
-  nh.param("loop_closure/kf_num_sub_map", submap_frames, submap_frames);
+  min_id = simple_lio::Parameter(node, "loop_closure.min_id_threshold", min_id);
+  submap_frames = simple_lio::Parameter(node, "loop_closure.kf_num_sub_map", submap_frames);
   min_id_ = std::max(1, min_id);
   skip_id_ = std::max(1, skip_id);
   submap_frames_ = std::max(1, submap_frames);
-  nh.param("loop_closure/history_time_threshold", history_time_, history_time_);
-  nh.param("loop_closure/loop_closure_distance_threshold", search_radius_, search_radius_);
-  nh.param("loop_closure/lp_dis_threshold", search_radius_, search_radius_);
-  nh.param("loop_closure/lp_distance_threshold", search_radius_, search_radius_);
-  nh.param("loop_closure/lp_delta_trans", delta_translation_, delta_translation_);
+  history_time_ = simple_lio::Parameter(node, "loop_closure.history_time_threshold", history_time_);
+  search_radius_ = simple_lio::Parameter(node, "loop_closure.loop_closure_distance_threshold", search_radius_);
+  search_radius_ = simple_lio::Parameter(node, "loop_closure.lp_dis_threshold", search_radius_);
+  search_radius_ = simple_lio::Parameter(node, "loop_closure.lp_distance_threshold", search_radius_);
+  delta_translation_ = simple_lio::Parameter(node, "loop_closure.lp_delta_trans", delta_translation_);
   double degree = 30.0;
-  nh.param("loop_closure/lp_delta_degree", degree, degree);
+  degree = simple_lio::Parameter(node, "loop_closure.lp_delta_degree", degree);
   delta_rotation_ = degree * M_PI / 180.0;
-  nh.param("loop_closure/lp_ndt_trans_score_threshold", ndt_score_threshold_, ndt_score_threshold_);
-  nh.param("loop_closure/lp_ndt_fitness_score_threshold", fitness_threshold_, fitness_threshold_);
-  nh.param("loop_closure/max_height_difference", maximum_height_difference_, maximum_height_difference_);
-  nh.getParam("loop_closure/ndt_resolutions", resolutions_);
+  ndt_score_threshold_ = simple_lio::Parameter(node, "loop_closure.lp_ndt_trans_score_threshold", ndt_score_threshold_);
+  fitness_threshold_ = simple_lio::Parameter(node, "loop_closure.lp_ndt_fitness_score_threshold", fitness_threshold_);
+  maximum_height_difference_ = simple_lio::Parameter(node, "loop_closure.max_height_difference", maximum_height_difference_);
+  resolutions_ = simple_lio::Parameter(node, "loop_closure.ndt_resolutions", resolutions_);
   resolutions_.erase(std::remove_if(resolutions_.begin(), resolutions_.end(), [](double v) {
     return !std::isfinite(v) || v <= 0.0;
   }), resolutions_.end());
