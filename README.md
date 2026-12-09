@@ -68,15 +68,16 @@ These results are reported from the paper's experiments.
 ## Repository Structure
 
 ```text
-lio_dpc/
+lio_dpc/                        # ROS package and repository root
+├── CMakeLists.txt
+├── package.xml
 ├── README.md
+├── cmake/
+├── config/
 ├── doc/                        # Overview and trajectory comparison figures
-└── lio_dpc/                    # ROS package
-    ├── cmake/
-    ├── config/
-    ├── include/lio_dpc/
-    ├── launch/
-    └── src/
+├── include/lio_dpc/
+├── launch/
+└── src/
 ```
 
 ## Environment
@@ -167,7 +168,7 @@ Inspect the available topics:
 rosbag info /path/to/utbm.bag
 ```
 
-Use a sensor configuration matching the recording, with [ouster64.yaml](lio_dpc/config/ouster64.yaml) as a reference. Set the input topics to those in your bag:
+Use a sensor configuration matching the recording, with [ouster64.yaml](config/ouster64.yaml) as a reference. Set the input topics to those in your bag:
 
 ```yaml
 common:
