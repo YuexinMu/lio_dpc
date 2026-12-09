@@ -3,7 +3,7 @@
 <p align="center"><strong>DAC 2025</strong></p>
 
 <p align="center"><strong>
-  <a href="https://github.com/YuexinMu">Yuexin Mu, Ao Ren, Duo Liu</a> et al.
+  <a href="https://github.com/YuexinMu"> Yuexin Mu</a>, Ao Ren, Duo Liu et al.
 </strong></p>
 
 <p align="center"><strong>Chongqing University, Chongqing, China</strong></p>
