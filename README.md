@@ -216,7 +216,9 @@ Useful launch arguments:
 | `log_dir` | `log` | Output root, relative to the launch working directory unless absolute |
 | `namespace` | empty | ROS namespace for the node |
 
-LiDAR and IMU subscriptions use sensor-data QoS (best effort, volatile), compatible with both best-effort sensor publishers and reliable bag publishers. `/opt_path` and `/loop_closure` use reliable, transient-local QoS so a late subscriber can request the latest result. All pose headers use `camera_init` by default, with `body` as the odometry child frame.
+LiDAR and IMU subscriptions default to reliable, volatile QoS for complete bag playback. Set `common.sensor_qos: best_effort` in the YAML when using best-effort sensor drivers; reliable subscribers cannot connect to those publishers. Using best-effort subscriptions with a reliable bag publisher can still lose input data and degrade odometry. At shutdown, the node reports received LiDAR/IMU counts and output pose counts to help verify playback completeness.
+
+`/opt_path` and `/loop_closure` use reliable, transient-local QoS so a late subscriber can request the latest result. All pose headers use `camera_init` by default, with `body` as the odometry child frame.
 
 ## Trajectory Output and Evaluation
 

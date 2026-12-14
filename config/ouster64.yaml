@@ -2,6 +2,7 @@
 /**:
   ros__parameters:
     common:
+      sensor_qos: reliable  # Use best_effort for drivers that publish best-effort data.
       dataset: ouster
       lid_topic: /ouster/points
       imu_topic: /ouster/imu
